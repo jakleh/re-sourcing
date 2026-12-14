@@ -1,0 +1,16 @@
+{
+ "base_commit": "7979ae4d2dbecb601f6c2e40470d478ee2c93e92",
+ "captured_utc": "2026-12-14T18:25:22+00:00 (captured before any calibration code ran; base_commit is the tip of claude/project-thread-3pxyav)",
+ "files": {
+  "MORNING_BRIEF.md": "47bc0f3c42d39953bfa696f3143a8c441b21b9992e36e584f8511898bae66fba",
+  "report.html": "964fdbbe44ec345250601a27911f66266115502e00c6112628a30f4d0d8fabce",
+  "radar.duckdb": "8db68dd5ec7a077ffdb137600a51b499dcab5bc1b8b2624c1e1c67f657e97667",
+  "RESEARCH_MEMO.md": "63c277df762f6356716303f93fc228ae3f79d9bf633dcf65d03bf64782544341",
+  "top_10_landlords.csv": "3f51177be1e3874fee8a8006eb5ab7bb95b2df36fbdba886082b440c091e8d87",
+  "tier_a_closed_landlords.csv": "8836efc2154cf6dee9463d7e5cd717cb6ba4bfa7791a7d47d0158d9665dba0d6",
+  "README.md": "44025b1f22192a55f371ecc16254670e8fc517707d14691d702b638fd3764268",
+  "pipeline.py": "18ec20886777b63e61fcff491055a09cca2db6f79aabbbdedbd180df27169b69",
+  "outputs.py": "85d74685b3e04cab8ae7b67d5edc85e1fab3423dfb3ac623565879b07fd9d41a",
+  "verify.py": "76caabfa6dcd93f2f8d3965db48140bbba7ef592309928aaf49f73066bd0913a"
+ }
+}

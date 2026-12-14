@@ -1,0 +1,1516 @@
+{
+ "acris_master": {
+  "dataset_id": "bnx9-e6tj",
+  "title": "ACRIS Real Property Master",
+  "endpoint": "https://data.cityofnewyork.us/resource/bnx9-e6tj.json",
+  "columns": [
+   {
+    "name": "document_id",
+    "type": "text",
+    "sample": "2026112300527001"
+   },
+   {
+    "name": "record_type",
+    "type": "text",
+    "sample": "A"
+   },
+   {
+    "name": "crfn",
+    "type": "text",
+    "sample": "2026000332063"
+   },
+   {
+    "name": "recorded_borough",
+    "type": "number",
+    "sample": "1"
+   },
+   {
+    "name": "doc_type",
+    "type": "text",
+    "sample": "MTGE"
+   },
+   {
+    "name": "document_date",
+    "type": "floating_timestamp",
+    "sample": "2026-11-19T00:00:00.000"
+   },
+   {
+    "name": "document_amt",
+    "type": "number",
+    "sample": "208500"
+   },
+   {
+    "name": "recorded_datetime",
+    "type": "floating_timestamp",
+    "sample": "2026-11-24T00:00:00.000"
+   },
+   {
+    "name": "modified_date",
+    "type": "floating_timestamp",
+    "sample": "2026-11-24T00:00:00.000"
+   },
+   {
+    "name": "reel_yr",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "reel_nbr",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "reel_pg",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "percent_trans",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "good_through_date",
+    "type": "floating_timestamp",
+    "sample": "2026-11-30T00:00:00.000"
+   }
+  ],
+  "last_modified": "Wed, 09 Dec 2026 14:50:41 GMT",
+  "x_soda2_truth_last_modified": "Wed, 09 Dec 2026 14:50:41 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 14
+ },
+ "acris_legals": {
+  "dataset_id": "8h5j-fqxa",
+  "title": "ACRIS Real Property Legals",
+  "endpoint": "https://data.cityofnewyork.us/resource/8h5j-fqxa.json",
+  "columns": [
+   {
+    "name": "document_id",
+    "type": "text",
+    "sample": "2026112200069019"
+   },
+   {
+    "name": "record_type",
+    "type": "text",
+    "sample": "L"
+   },
+   {
+    "name": "borough",
+    "type": "number",
+    "sample": "2"
+   },
+   {
+    "name": "block",
+    "type": "number",
+    "sample": "3228"
+   },
+   {
+    "name": "lot",
+    "type": "number",
+    "sample": "28"
+   },
+   {
+    "name": "easement",
+    "type": "text",
+    "sample": "N"
+   },
+   {
+    "name": "partial_lot",
+    "type": "text",
+    "sample": "E"
+   },
+   {
+    "name": "air_rights",
+    "type": "text",
+    "sample": "N"
+   },
+   {
+    "name": "subterranean_rights",
+    "type": "text",
+    "sample": "N"
+   },
+   {
+    "name": "property_type",
+    "type": "text",
+    "sample": "OT"
+   },
+   {
+    "name": "street_number",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "street_name",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "unit",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "good_through_date",
+    "type": "floating_timestamp",
+    "sample": "2026-11-30T00:00:00.000"
+   }
+  ],
+  "last_modified": "Wed, 09 Dec 2026 14:37:35 GMT",
+  "x_soda2_truth_last_modified": "Wed, 09 Dec 2026 14:37:35 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 14
+ },
+ "acris_parties": {
+  "dataset_id": "636b-3b5g",
+  "title": "ACRIS Real Property Parties",
+  "endpoint": "https://data.cityofnewyork.us/resource/636b-3b5g.json",
+  "columns": [
+   {
+    "name": "document_id",
+    "type": "text",
+    "sample": "2026110900196001"
+   },
+   {
+    "name": "record_type",
+    "type": "text",
+    "sample": "P"
+   },
+   {
+    "name": "party_type",
+    "type": "text",
+    "sample": "1"
+   },
+   {
+    "name": "name",
+    "type": "text",
+    "sample": "LEE, JHIN ZHENGRONG"
+   },
+   {
+    "name": "address_1",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "address_2",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "country",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "city",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "state",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "zip",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "good_through_date",
+    "type": "floating_timestamp",
+    "sample": "2026-11-30T00:00:00.000"
+   }
+  ],
+  "last_modified": "Wed, 09 Dec 2026 14:39:31 GMT",
+  "x_soda2_truth_last_modified": "Wed, 09 Dec 2026 14:39:31 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 11
+ },
+ "pluto": {
+  "dataset_id": "64uk-42ks",
+  "title": "Primary Land Use Tax Lot Output (PLUTO)",
+  "endpoint": "https://data.cityofnewyork.us/resource/64uk-42ks.json",
+  "columns": [
+   {
+    "name": "borough",
+    "type": "text",
+    "sample": "QN"
+   },
+   {
+    "name": "block",
+    "type": "number",
+    "sample": "8779"
+   },
+   {
+    "name": "lot",
+    "type": "number",
+    "sample": "57"
+   },
+   {
+    "name": "cd",
+    "type": "number",
+    "sample": "413"
+   },
+   {
+    "name": "ct2010",
+    "type": "number",
+    "sample": "1579.01"
+   },
+   {
+    "name": "cb2010",
+    "type": "number",
+    "sample": "5002"
+   },
+   {
+    "name": "schooldist",
+    "type": "number",
+    "sample": "26"
+   },
+   {
+    "name": "council",
+    "type": "number",
+    "sample": "23"
+   },
+   {
+    "name": "zipcode",
+    "type": "number",
+    "sample": "11004"
+   },
+   {
+    "name": "firecomp",
+    "type": "text",
+    "sample": "E251"
+   },
+   {
+    "name": "policeprct",
+    "type": "number",
+    "sample": "105"
+   },
+   {
+    "name": "healtharea",
+    "type": "number",
+    "sample": "2170"
+   },
+   {
+    "name": "sanitboro",
+    "type": "number",
+    "sample": "4"
+   },
+   {
+    "name": "sanitsub",
+    "type": "text",
+    "sample": "1C"
+   },
+   {
+    "name": "address",
+    "type": "text",
+    "sample": "83-28 268 STREET"
+   },
+   {
+    "name": "zonedist1",
+    "type": "text",
+    "sample": "R2A"
+   },
+   {
+    "name": "zonedist2",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "zonedist3",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "zonedist4",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "overlay1",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "overlay2",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "spdist1",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "spdist2",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "spdist3",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "ltdheight",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "splitzone",
+    "type": "boolean",
+    "sample": false
+   },
+   {
+    "name": "bldgclass",
+    "type": "text",
+    "sample": "A1"
+   },
+   {
+    "name": "landuse",
+    "type": "number",
+    "sample": "1"
+   },
+   {
+    "name": "easements",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "ownertype",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "ownername",
+    "type": "text",
+    "sample": "SINGH, SEWAK"
+   },
+   {
+    "name": "lotarea",
+    "type": "number",
+    "sample": "4000"
+   },
+   {
+    "name": "bldgarea",
+    "type": "number",
+    "sample": "1836"
+   },
+   {
+    "name": "comarea",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "resarea",
+    "type": "number",
+    "sample": "1836"
+   },
+   {
+    "name": "officearea",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "retailarea",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "garagearea",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "strgearea",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "factryarea",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "otherarea",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "areasource",
+    "type": "number",
+    "sample": "2"
+   },
+   {
+    "name": "numbldgs",
+    "type": "number",
+    "sample": "2"
+   },
+   {
+    "name": "numfloors",
+    "type": "number",
+    "sample": "2.0000000"
+   },
+   {
+    "name": "unitsres",
+    "type": "number",
+    "sample": "1"
+   },
+   {
+    "name": "unitstotal",
+    "type": "number",
+    "sample": "1"
+   },
+   {
+    "name": "lotfront",
+    "type": "number",
+    "sample": "40.0000000"
+   },
+   {
+    "name": "lotdepth",
+    "type": "number",
+    "sample": "100.0000000"
+   },
+   {
+    "name": "bldgfront",
+    "type": "number",
+    "sample": "26.0000000"
+   },
+   {
+    "name": "bldgdepth",
+    "type": "number",
+    "sample": "36.0000000"
+   },
+   {
+    "name": "ext",
+    "type": "text",
+    "sample": "G"
+   },
+   {
+    "name": "proxcode",
+    "type": "number",
+    "sample": "1"
+   },
+   {
+    "name": "irrlotcode",
+    "type": "boolean",
+    "sample": false
+   },
+   {
+    "name": "lottype",
+    "type": "number",
+    "sample": "5"
+   },
+   {
+    "name": "bsmtcode",
+    "type": "number",
+    "sample": "2"
+   },
+   {
+    "name": "assessland",
+    "type": "number",
+    "sample": "19140.00000"
+   },
+   {
+    "name": "assesstot",
+    "type": "number",
+    "sample": "70560.00000"
+   },
+   {
+    "name": "exempttot",
+    "type": "number",
+    "sample": "0.00000"
+   },
+   {
+    "name": "yearbuilt",
+    "type": "number",
+    "sample": "1950"
+   },
+   {
+    "name": "yearalter1",
+    "type": "number",
+    "sample": "1996"
+   },
+   {
+    "name": "yearalter2",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "histdist",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "landmark",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "builtfar",
+    "type": "number",
+    "sample": "0.46000000000"
+   },
+   {
+    "name": "residfar",
+    "type": "number",
+    "sample": "0.75000000000"
+   },
+   {
+    "name": "commfar",
+    "type": "number",
+    "sample": "0.00000000000"
+   },
+   {
+    "name": "facilfar",
+    "type": "number",
+    "sample": "1.00000000000"
+   },
+   {
+    "name": "affresfar",
+    "type": "number",
+    "sample": "1.00000000000"
+   },
+   {
+    "name": "mnffar",
+    "type": "number",
+    "sample": "0.00000000000"
+   },
+   {
+    "name": "borocode",
+    "type": "number",
+    "sample": "4"
+   },
+   {
+    "name": "bbl",
+    "type": "number",
+    "sample": "4087790057.00000000"
+   },
+   {
+    "name": "condono",
+    "type": "number",
+    "sample": null
+   },
+   {
+    "name": "tract2010",
+    "type": "number",
+    "sample": "157901"
+   },
+   {
+    "name": "xcoord",
+    "type": "number",
+    "sample": "1066927"
+   },
+   {
+    "name": "ycoord",
+    "type": "number",
+    "sample": "208973"
+   },
+   {
+    "name": "latitude",
+    "type": "number",
+    "sample": "40.7398727"
+   },
+   {
+    "name": "longitude",
+    "type": "number",
+    "sample": "-73.7016504"
+   },
+   {
+    "name": "zonemap",
+    "type": "text",
+    "sample": "11d"
+   },
+   {
+    "name": "zmcode",
+    "type": "boolean",
+    "sample": null
+   },
+   {
+    "name": "sanborn",
+    "type": "text",
+    "sample": "422 056"
+   },
+   {
+    "name": "taxmap",
+    "type": "number",
+    "sample": "43804"
+   },
+   {
+    "name": "edesignum",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "appbbl",
+    "type": "number",
+    "sample": null
+   },
+   {
+    "name": "appdate",
+    "type": "floating_timestamp",
+    "sample": null
+   },
+   {
+    "name": "plutomapid",
+    "type": "number",
+    "sample": "1"
+   },
+   {
+    "name": "version",
+    "type": "text",
+    "sample": "26v3"
+   },
+   {
+    "name": "sanitdistrict",
+    "type": "number",
+    "sample": "13"
+   },
+   {
+    "name": "healthcenterdistrict",
+    "type": "number",
+    "sample": "43"
+   },
+   {
+    "name": "firm07_flag",
+    "type": "number",
+    "sample": null
+   },
+   {
+    "name": "pfirm15_flag",
+    "type": "number",
+    "sample": null
+   },
+   {
+    "name": "dcpedited",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "notes",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "bct2020",
+    "type": "text",
+    "sample": "4157901"
+   },
+   {
+    "name": "bctcb2020",
+    "type": "text",
+    "sample": "41579015002"
+   },
+   {
+    "name": "mih_opt1",
+    "type": "boolean",
+    "sample": null
+   },
+   {
+    "name": "mih_opt2",
+    "type": "boolean",
+    "sample": null
+   },
+   {
+    "name": "mih_opt3",
+    "type": "boolean",
+    "sample": null
+   },
+   {
+    "name": "mih_opt4",
+    "type": "boolean",
+    "sample": null
+   },
+   {
+    "name": "transitzone",
+    "type": "text",
+    "sample": "Beyond the Greater Transit Zone"
+   },
+   {
+    "name": "geom",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "basempdate",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "dcasdate",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "edesigdate",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "landmkdate",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "masdate",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "polidate",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "rpaddate",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "zoningdate",
+    "type": "text",
+    "sample": null
+   }
+  ],
+  "last_modified": "Mon, 23 Nov 2026 20:31:37 GMT",
+  "x_soda2_truth_last_modified": "Mon, 23 Nov 2026 20:31:37 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 108
+ },
+ "hpd_registrations": {
+  "dataset_id": "tesw-yqqr",
+  "title": "HPD Multiple Dwelling Registrations",
+  "endpoint": "https://data.cityofnewyork.us/resource/tesw-yqqr.json",
+  "columns": [
+   {
+    "name": "registrationid",
+    "type": "number",
+    "sample": "139143"
+   },
+   {
+    "name": "buildingid",
+    "type": "number",
+    "sample": "1065"
+   },
+   {
+    "name": "boroid",
+    "type": "number",
+    "sample": "1"
+   },
+   {
+    "name": "boro",
+    "type": "text",
+    "sample": "MANHATTAN"
+   },
+   {
+    "name": "housenumber",
+    "type": "text",
+    "sample": "235"
+   },
+   {
+    "name": "lowhousenumber",
+    "type": "text",
+    "sample": "235"
+   },
+   {
+    "name": "highhousenumber",
+    "type": "text",
+    "sample": "245"
+   },
+   {
+    "name": "streetname",
+    "type": "text",
+    "sample": "EAST 92 STREET"
+   },
+   {
+    "name": "streetcode",
+    "type": "number",
+    "sample": "10110"
+   },
+   {
+    "name": "zip",
+    "type": "text",
+    "sample": "10128"
+   },
+   {
+    "name": "block",
+    "type": "number",
+    "sample": "1538"
+   },
+   {
+    "name": "lot",
+    "type": "number",
+    "sample": "21"
+   },
+   {
+    "name": "bin",
+    "type": "number",
+    "sample": "1089874"
+   },
+   {
+    "name": "communityboard",
+    "type": "number",
+    "sample": "8"
+   },
+   {
+    "name": "lastregistrationdate",
+    "type": "floating_timestamp",
+    "sample": "2026-09-27T00:00:00.000"
+   },
+   {
+    "name": "registrationenddate",
+    "type": "floating_timestamp",
+    "sample": "2027-09-01T00:00:00.000"
+   }
+  ],
+  "last_modified": "Tue, 01 Dec 2026 20:26:45 GMT",
+  "x_soda2_truth_last_modified": "Tue, 01 Dec 2026 20:26:45 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 16
+ },
+ "hpd_contacts": {
+  "dataset_id": "feu5-w2e2",
+  "title": "HPD Registration Contacts",
+  "endpoint": "https://data.cityofnewyork.us/resource/feu5-w2e2.json",
+  "columns": [
+   {
+    "name": "registrationcontactid",
+    "type": "number",
+    "sample": "13914303"
+   },
+   {
+    "name": "registrationid",
+    "type": "number",
+    "sample": "139143"
+   },
+   {
+    "name": "type",
+    "type": "text",
+    "sample": "CorporateOwner"
+   },
+   {
+    "name": "contactdescription",
+    "type": "text",
+    "sample": "CO-OP"
+   },
+   {
+    "name": "corporationname",
+    "type": "text",
+    "sample": "RUPPERT HOUSING CO INC"
+   },
+   {
+    "name": "title",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "firstname",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "middleinitial",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "lastname",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "businesshousenumber",
+    "type": "text",
+    "sample": "9"
+   },
+   {
+    "name": "businessstreetname",
+    "type": "text",
+    "sample": "EAST 38 STREET"
+   },
+   {
+    "name": "businessapartment",
+    "type": "text",
+    "sample": "6 FL"
+   },
+   {
+    "name": "businesscity",
+    "type": "text",
+    "sample": "NEW YORK"
+   },
+   {
+    "name": "businessstate",
+    "type": "text",
+    "sample": "NY"
+   },
+   {
+    "name": "businesszip",
+    "type": "text",
+    "sample": "10016"
+   }
+  ],
+  "last_modified": "Tue, 01 Dec 2026 20:27:26 GMT",
+  "x_soda2_truth_last_modified": "Tue, 01 Dec 2026 20:27:26 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 15
+ },
+ "dob_ecb": {
+  "dataset_id": "6bgk-3dad",
+  "title": "DOB ECB Violations",
+  "endpoint": "https://data.cityofnewyork.us/resource/6bgk-3dad.json",
+  "columns": [
+   {
+    "name": "isn_dob_bis_extract",
+    "type": "text",
+    "sample": "191496"
+   },
+   {
+    "name": "ecb_violation_number",
+    "type": "text",
+    "sample": "38200385N"
+   },
+   {
+    "name": "ecb_violation_status",
+    "type": "text",
+    "sample": "RESOLVE"
+   },
+   {
+    "name": "dob_violation_number",
+    "type": "text",
+    "sample": "021709E614C02"
+   },
+   {
+    "name": "bin",
+    "type": "text",
+    "sample": "3341749"
+   },
+   {
+    "name": "boro",
+    "type": "text",
+    "sample": "3"
+   },
+   {
+    "name": "block",
+    "type": "text",
+    "sample": "01588"
+   },
+   {
+    "name": "lot",
+    "type": "text",
+    "sample": "0001"
+   },
+   {
+    "name": "hearing_date",
+    "type": "text",
+    "sample": "20090413"
+   },
+   {
+    "name": "hearing_time",
+    "type": "text",
+    "sample": "830"
+   },
+   {
+    "name": "served_date",
+    "type": "text",
+    "sample": "20090217"
+   },
+   {
+    "name": "issue_date",
+    "type": "text",
+    "sample": "20090217"
+   },
+   {
+    "name": "severity",
+    "type": "text",
+    "sample": "CLASS - 3"
+   },
+   {
+    "name": "violation_type",
+    "type": "text",
+    "sample": "Elevators"
+   },
+   {
+    "name": "respondent_name",
+    "type": "text",
+    "sample": "VERNON AVE HOUSES"
+   },
+   {
+    "name": "respondent_house_number",
+    "type": "text",
+    "sample": "721"
+   },
+   {
+    "name": "respondent_street",
+    "type": "text",
+    "sample": "WILLOUGHBY AVENUE"
+   },
+   {
+    "name": "respondent_city",
+    "type": "text",
+    "sample": "NY"
+   },
+   {
+    "name": "respondent_zip",
+    "type": "text",
+    "sample": "11206"
+   },
+   {
+    "name": "violation_description",
+    "type": "text",
+    "sample": "97X07.97XRESTORE TO SERVICE"
+   },
+   {
+    "name": "penality_imposed",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "amount_paid",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "balance_due",
+    "type": "number",
+    "sample": "0"
+   },
+   {
+    "name": "infraction_code1",
+    "type": "text",
+    "sample": "351"
+   },
+   {
+    "name": "section_law_description1",
+    "type": "text",
+    "sample": "28-301.1                                                                    FAILURE TO MAINTAIN BUILDING IN CODE-COMPLIANT MANNER: SERVICE EQUIPME"
+   },
+   {
+    "name": "infraction_code2",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description2",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "infraction_code3",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description3",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "infraction_code4",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description4",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "infraction_code5",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description5",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "infraction_code6",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description6",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "infraction_code7",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description7",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "infraction_code8",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description8",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "infraction_code9",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description9",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "infraction_code10",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "section_law_description10",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "aggravated_level",
+    "type": "text",
+    "sample": "NO"
+   },
+   {
+    "name": "hearing_status",
+    "type": "text",
+    "sample": "CURED/IN-VIO"
+   },
+   {
+    "name": "certification_status",
+    "type": "text",
+    "sample": "CURE ACCEPTED"
+   }
+  ],
+  "last_modified": "Sun, 13 Dec 2026 18:43:40 GMT",
+  "x_soda2_truth_last_modified": "Sun, 13 Dec 2026 18:43:40 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 46
+ },
+ "dob_violations": {
+  "dataset_id": "3h2n-5cm9",
+  "title": "DOB Violations",
+  "endpoint": "https://data.cityofnewyork.us/resource/3h2n-5cm9.json",
+  "columns": [
+   {
+    "name": "isn_dob_bis_viol",
+    "type": "text",
+    "sample": "24174"
+   },
+   {
+    "name": "boro",
+    "type": "text",
+    "sample": "5"
+   },
+   {
+    "name": "bin",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "block",
+    "type": "text",
+    "sample": "99999"
+   },
+   {
+    "name": "lot",
+    "type": "text",
+    "sample": "99999"
+   },
+   {
+    "name": "issue_date",
+    "type": "text",
+    "sample": "19881031"
+   },
+   {
+    "name": "violation_type_code",
+    "type": "text",
+    "sample": "E"
+   },
+   {
+    "name": "violation_number",
+    "type": "text",
+    "sample": "1391F/03"
+   },
+   {
+    "name": "house_number",
+    "type": "text",
+    "sample": "TEST"
+   },
+   {
+    "name": "street",
+    "type": "text",
+    "sample": "RECORD"
+   },
+   {
+    "name": "disposition_date",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "disposition_comments",
+    "type": "text",
+    "sample": "DELETED BY CES ON 06/21/91 BECAUSE TEST RECORD"
+   },
+   {
+    "name": "device_number",
+    "type": "text",
+    "sample": "5P182"
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "sample": "(51) CLEAN INSTALLED (52) MARK EACH FLOOR#"
+   },
+   {
+    "name": "ecb_number",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "number",
+    "type": "text",
+    "sample": "V103188E1391F/03"
+   },
+   {
+    "name": "violation_category",
+    "type": "text",
+    "sample": "V-DOB VIOLATION - ACTIVE"
+   },
+   {
+    "name": "violation_type",
+    "type": "text",
+    "sample": "E-ELEVATOR                                                        ELEVATORREQUIRED"
+   }
+  ],
+  "last_modified": "Sun, 13 Dec 2026 18:39:05 GMT",
+  "x_soda2_truth_last_modified": "Sun, 13 Dec 2026 18:39:05 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 18
+ },
+ "hpd_violations": {
+  "dataset_id": "wvxf-dwi5",
+  "title": "HPD Housing Maintenance Code Violations",
+  "endpoint": "https://data.cityofnewyork.us/resource/wvxf-dwi5.json",
+  "columns": [
+   {
+    "name": "violationid",
+    "type": "number",
+    "sample": "10081311"
+   },
+   {
+    "name": "buildingid",
+    "type": "number",
+    "sample": "375411"
+   },
+   {
+    "name": "registrationid",
+    "type": "number",
+    "sample": "306067"
+   },
+   {
+    "name": "boroid",
+    "type": "number",
+    "sample": "3"
+   },
+   {
+    "name": "boro",
+    "type": "text",
+    "sample": "BROOKLYN"
+   },
+   {
+    "name": "housenumber",
+    "type": "text",
+    "sample": "22 FRONT"
+   },
+   {
+    "name": "lowhousenumber",
+    "type": "text",
+    "sample": "22 FRON"
+   },
+   {
+    "name": "highhousenumber",
+    "type": "text",
+    "sample": "22 FRONT"
+   },
+   {
+    "name": "streetname",
+    "type": "text",
+    "sample": "STAGG STREET"
+   },
+   {
+    "name": "streetcode",
+    "type": "text",
+    "sample": "80930"
+   },
+   {
+    "name": "zip",
+    "type": "text",
+    "sample": "11206"
+   },
+   {
+    "name": "apartment",
+    "type": "text",
+    "sample": "5"
+   },
+   {
+    "name": "story",
+    "type": "text",
+    "sample": "3"
+   },
+   {
+    "name": "block",
+    "type": "number",
+    "sample": "3031"
+   },
+   {
+    "name": "lot",
+    "type": "number",
+    "sample": "15"
+   },
+   {
+    "name": "class",
+    "type": "text",
+    "sample": "C"
+   },
+   {
+    "name": "inspectiondate",
+    "type": "floating_timestamp",
+    "sample": "2013-12-30T00:00:00.000"
+   },
+   {
+    "name": "approveddate",
+    "type": "floating_timestamp",
+    "sample": "2014-01-04T00:00:00.000"
+   },
+   {
+    "name": "originalcertifybydate",
+    "type": "floating_timestamp",
+    "sample": "2014-01-19T00:00:00.000"
+   },
+   {
+    "name": "originalcorrectbydate",
+    "type": "floating_timestamp",
+    "sample": "2014-01-14T00:00:00.000"
+   },
+   {
+    "name": "newcertifybydate",
+    "type": "floating_timestamp",
+    "sample": null
+   },
+   {
+    "name": "newcorrectbydate",
+    "type": "floating_timestamp",
+    "sample": null
+   },
+   {
+    "name": "certifieddate",
+    "type": "floating_timestamp",
+    "sample": null
+   },
+   {
+    "name": "ordernumber",
+    "type": "text",
+    "sample": "510"
+   },
+   {
+    "name": "novid",
+    "type": "number",
+    "sample": "4752579"
+   },
+   {
+    "name": "novdescription",
+    "type": "text",
+    "sample": "\u00a7 27-2005 ADM CODE & 309 M/D LAW ABATE THE NUISANCE CONSISTING OF HOT WATER EXCEEDING MAXIMUM TEMPERATURE LIMIT IN THE ENTIRE APARTMENT LOCATED AT APT 5, 3rd STORY, 1st APARTMENT FROM EAST AT SOUTH"
+   },
+   {
+    "name": "novissueddate",
+    "type": "floating_timestamp",
+    "sample": "2014-01-06T00:00:00.000"
+   },
+   {
+    "name": "currentstatusid",
+    "type": "number",
+    "sample": "19"
+   },
+   {
+    "name": "currentstatus",
+    "type": "text",
+    "sample": "VIOLATION CLOSED"
+   },
+   {
+    "name": "currentstatusdate",
+    "type": "floating_timestamp",
+    "sample": "2014-01-25T00:00:00.000"
+   },
+   {
+    "name": "novtype",
+    "type": "text",
+    "sample": "Original"
+   },
+   {
+    "name": "violationstatus",
+    "type": "text",
+    "sample": "Close"
+   },
+   {
+    "name": "rentimpairing",
+    "type": "text",
+    "sample": "N"
+   },
+   {
+    "name": "latitude",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "longitude",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "communityboard",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "councildistrict",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "censustract",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "bin",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "bbl",
+    "type": "text",
+    "sample": null
+   },
+   {
+    "name": "nta",
+    "type": "text",
+    "sample": null
+   }
+  ],
+  "last_modified": "Mon, 14 Dec 2026 17:22:58 GMT",
+  "x_soda2_truth_last_modified": "Mon, 14 Dec 2026 17:22:58 GMT",
+  "x_soda2_data_out_of_date": "false",
+  "n_columns": 41
+ }
+}

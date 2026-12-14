@@ -1,0 +1,77 @@
+{
+ "legals_mn_noncondo_2009_2022": [
+  {
+   "n": "556726"
+  }
+ ],
+ "hpd_contacts_by_type": [
+  {
+   "type": "SiteManager",
+   "n": "155841"
+  },
+  {
+   "type": "Agent",
+   "n": "148387"
+  },
+  {
+   "type": "HeadOfficer",
+   "n": "120552"
+  },
+  {
+   "type": "CorporateOwner",
+   "n": "114462"
+  },
+  {
+   "type": "Officer",
+   "n": "65309"
+  },
+  {
+   "type": "IndividualOwner",
+   "n": "47234"
+  },
+  {
+   "type": "JointOwner",
+   "n": "44873"
+  },
+  {
+   "type": "Shareholder",
+   "n": "41835"
+  },
+  {
+   "type": "Lessee",
+   "n": "6260"
+  }
+ ],
+ "hpd_regs_by_boro": [
+  {
+   "boroid": "1",
+   "n": "29117",
+   "nb": "29117",
+   "nr": "29117"
+  },
+  {
+   "boroid": "2",
+   "n": "25811",
+   "nb": "25810",
+   "nr": "25809"
+  },
+  {
+   "boroid": "3",
+   "n": "80850",
+   "nb": "80850",
+   "nr": "80847"
+  },
+  {
+   "boroid": "4",
+   "n": "45317",
+   "nb": "45316",
+   "nr": "45242"
+  },
+  {
+   "boroid": "5",
+   "n": "6032",
+   "nb": "6029",
+   "nr": "6028"
+  }
+ ]
+}

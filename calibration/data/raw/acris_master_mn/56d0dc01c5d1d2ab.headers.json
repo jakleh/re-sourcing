@@ -1,0 +1,10 @@
+{
+ "Date": "Mon, 14 Dec 2026 18:33:57 GMT",
+ "Content-Type": "application/json;charset=utf-8",
+ "X-SODA2-Fields": "[\"document_id\",\"doc_type\",\"document_date\",\"document_amt\",\"recorded_datetime\",\"percent_trans\"]",
+ "X-SODA2-Types": "[\"text\",\"text\",\"floating_timestamp\",\"number\",\"floating_timestamp\",\"number\"]",
+ "X-SODA2-Data-Out-Of-Date": "false",
+ "X-SODA2-Truth-Last-Modified": "Wed, 09 Dec 2026 14:50:41 GMT",
+ "X-SODA2-Secondary-Last-Modified": "Wed, 09 Dec 2026 14:50:41 GMT",
+ "Last-Modified": "Wed, 09 Dec 2026 14:50:41 GMT"
+}

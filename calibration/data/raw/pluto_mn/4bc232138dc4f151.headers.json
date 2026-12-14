@@ -1,0 +1,10 @@
+{
+ "Date": "Mon, 14 Dec 2026 18:35:59 GMT",
+ "Content-Type": "application/json;charset=utf-8",
+ "X-SODA2-Fields": "[\"bbl\",\"borough\",\"block\",\"lot\",\"address\",\"zipcode\",\"bldgclass\",\"landuse\",\"ownertype\",\"ownername\",\"bldgarea\",\"comarea\",\"resarea\",\"retailarea\",\"officearea\",\"unitsres\",\"unitstotal\",\"numfloors\",\"yearbuilt\",\"condono\",\"assesstot\",\"latitude\",\"longitude\",\"version\"]",
+ "X-SODA2-Types": "[\"number\",\"text\",\"number\",\"number\",\"text\",\"number\",\"text\",\"number\",\"text\",\"text\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\",\"text\"]",
+ "X-SODA2-Data-Out-Of-Date": "false",
+ "X-SODA2-Truth-Last-Modified": "Mon, 23 Nov 2026 20:31:37 GMT",
+ "X-SODA2-Secondary-Last-Modified": "Mon, 23 Nov 2026 20:31:37 GMT",
+ "Last-Modified": "Mon, 23 Nov 2026 20:31:37 GMT"
+}
