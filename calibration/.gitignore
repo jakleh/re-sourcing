@@ -1,0 +1,6 @@
+# Third-party web pages (bkrea.com) are fetched for the public-credit check but not republished in this
+# public repo. Their URLs and SHA-256 hashes stay in data/raw/index.tsv; `python3 run_calibration.py live`
+# re-fetches them (13 requests) when the cache is empty.
+data/raw/bkrea_public_pages/
+calibration_compact.duckdb
+__pycache__/

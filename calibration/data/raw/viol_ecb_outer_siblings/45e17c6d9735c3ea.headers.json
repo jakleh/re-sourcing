@@ -1,0 +1,10 @@
+{
+ "Date": "Mon, 14 Dec 2026 18:46:10 GMT",
+ "Content-Type": "application/json;charset=utf-8",
+ "X-SODA2-Fields": "[\"isn_dob_bis_extract\",\"ecb_violation_number\",\"bin\",\"boro\",\"block\",\"lot\",\"issue_date\",\"severity\",\"violation_type\",\"violation_description\",\"section_law_description1\"]",
+ "X-SODA2-Types": "[\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\"]",
+ "X-SODA2-Data-Out-Of-Date": "false",
+ "X-SODA2-Truth-Last-Modified": "Sun, 13 Dec 2026 18:43:40 GMT",
+ "X-SODA2-Secondary-Last-Modified": "Sun, 13 Dec 2026 18:43:40 GMT",
+ "Last-Modified": "Sun, 13 Dec 2026 18:43:40 GMT"
+}

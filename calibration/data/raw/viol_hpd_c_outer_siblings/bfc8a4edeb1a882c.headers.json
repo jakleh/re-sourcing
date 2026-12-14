@@ -1,0 +1,10 @@
+{
+ "Date": "Mon, 14 Dec 2026 18:46:24 GMT",
+ "Content-Type": "application/json;charset=utf-8",
+ "X-SODA2-Fields": "[\"buildingid\",\"boroid\",\"block\",\"lot\",\"novissueddate\",\"n\"]",
+ "X-SODA2-Types": "[\"number\",\"number\",\"number\",\"number\",\"floating_timestamp\",\"number\"]",
+ "X-SODA2-Data-Out-Of-Date": "false",
+ "X-SODA2-Truth-Last-Modified": "Mon, 14 Dec 2026 17:22:58 GMT",
+ "X-SODA2-Secondary-Last-Modified": "Mon, 14 Dec 2026 17:22:58 GMT",
+ "Last-Modified": "Mon, 14 Dec 2026 17:22:58 GMT"
+}

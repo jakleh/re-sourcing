@@ -198,40 +198,8 @@ def pluto_control_cohort(con, c, run_id, sold, scope):
         u = u[~u.bbl.isin(sold_bbls_recent)].sort_values("bbl").reset_index(drop=True)
         n_unsold = len(u)
 
-        # frequency matching with a fallback ladder of strata
-        terc = np.percentile(sold["bldgarea"].astype(float), [33.333, 66.667])
-        def band(a):
-            return "S" if a <= terc[0] else ("M" if a <= terc[1] else "L")
-        u["size_band"] = u["bldgarea"].map(band)
-        sold = sold.copy()
-        sold["size_band"] = sold["bldgarea"].astype(float).map(band)
-        ladders = [("bldgclass", "zipcode"), ("bldgclass", "size_band"), ("prefix", "zipcode"), ("prefix", "size_band"), ("prefix",)]
-        rng = np.random.default_rng(SEED)
-        order = list(sold.sort_values("bbl").index)
-        extra = N_CTRL_TARGET - len(order)
-        requests = order + (list(rng.choice(order, size=extra, replace=False)) if 0 < extra <= len(order) else
-                            list(rng.choice(order, size=max(0, extra), replace=True)))
-        taken, picks = set(), []
-        avail = {}
-        for lvl in ladders:
-            avail[lvl] = {k: list(g.index) for k, g in u.groupby(list(lvl))}
-        for i, si in enumerate(requests):
-            srow = sold.loc[si]
-            got = None
-            for lvl in ladders:
-                key = tuple(srow[x] for x in lvl) if len(lvl) > 1 else srow[lvl[0]]
-                cand = [ix for ix in avail[lvl].get(key, []) if ix not in taken]
-                if cand:
-                    got = cand[int(rng.integers(len(cand)))]
-                    picks.append((got, "+".join(lvl), srow["bbl"]))
-                    taken.add(got)
-                    break
-        ctrl = u.loc[[g for g, _, _ in picks]].copy()
-        ctrl["match_level"] = [lv for _, lv, _ in picks]
-        ctrl["matched_to_sold_bbl"] = [sb for _, _, sb in picks]
-        rng_t0 = np.random.default_rng(SEED)
+        ctrl, terc = match_controls(sold, u, N_CTRL_TARGET)
         t0s = np.array(sorted(sold["t0"]))
-        ctrl["t0"] = list(rng_t0.choice(t0s, size=len(ctrl), replace=True))
         ctrl["t0_source"] = "pseudo_T0_sampled_from_SOLD_T0s_seed42"
         ctrl["cohort"] = "UNSOLD"
         ctrl["hpd_registered"] = ctrl["bbl"].isin(set(regs["bbl"].dropna()))
@@ -277,3 +245,46 @@ def pluto_control_cohort(con, c, run_id, sold, scope):
                       % (n_hyg, n_scope, lo_area, hi_area, n_size, n_notpool, n_unsold, len(ctrl) + len(failed), jdump(lvl_counts),
                          len(t0s), len(all_bbls), len(lg), len(failed), ",".join(failed) or "none", len(sold_verified), len(sold))))
     return ctrl
+
+
+def match_controls(sold, u, n_target, seed=SEED):
+    """Frequency matching with a fallback ladder of strata. Each SOLD building requests one control (extra
+    requests drawn with the seed), taken from its finest non-exhausted stratum: (class, zip) ->
+    (class, size tercile) -> (prefix, zip) -> (prefix, size tercile) -> (prefix). Pseudo-T0s are drawn with
+    the same seed from the SOLD T0s."""
+    u = u.copy()
+    sold = sold.copy()
+    terc = np.percentile(sold["bldgarea"].astype(float), [33.333, 66.667])
+
+    def band(a):
+        return "S" if a <= terc[0] else ("M" if a <= terc[1] else "L")
+    u["size_band"] = u["bldgarea"].map(band)
+    sold["size_band"] = sold["bldgarea"].astype(float).map(band)
+    if "prefix" not in sold:
+        sold["prefix"] = sold["bldgclass"].str[:1]
+    ladders = [("bldgclass", "zipcode"), ("bldgclass", "size_band"), ("prefix", "zipcode"), ("prefix", "size_band"), ("prefix",)]
+    rng = np.random.default_rng(seed)
+    order = list(sold.sort_values("bbl").index)
+    extra = n_target - len(order)
+    requests = order + (list(rng.choice(order, size=extra, replace=False)) if 0 < extra <= len(order) else
+                        list(rng.choice(order, size=max(0, extra), replace=True)))
+    taken, picks = set(), []
+    avail = {}
+    for lvl in ladders:
+        avail[lvl] = {k: list(g.index) for k, g in u.groupby(list(lvl))}
+    for si in requests:
+        srow = sold.loc[si]
+        for lvl in ladders:
+            key = tuple(srow[x] for x in lvl) if len(lvl) > 1 else srow[lvl[0]]
+            cand = [ix for ix in avail[lvl].get(key, []) if ix not in taken]
+            if cand:
+                got = cand[int(rng.integers(len(cand)))]
+                picks.append((got, "+".join(lvl), srow["bbl"]))
+                taken.add(got)
+                break
+    ctrl = u.loc[[g for g, _, _ in picks]].copy()
+    ctrl["match_level"] = [lv for _, lv, _ in picks]
+    ctrl["matched_to_sold_bbl"] = [sb for _, _, sb in picks]
+    rng_t0 = np.random.default_rng(seed)
+    ctrl["t0"] = list(rng_t0.choice(np.array(sorted(sold["t0"])), size=len(ctrl), replace=True))
+    return ctrl, terc

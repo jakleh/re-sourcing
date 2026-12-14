@@ -4,7 +4,8 @@
     python3 run_calibration.py replay     # zero network: rebuild calibration.duckdb from data/raw
 
 Stages (each logged to calibration_runs): acris_sold_cohort, pluto_control_cohort, hpd_entity_resolution,
-axis_a_distress, axis_b_sponsor_capital, calibration_stats, live_watchlist (+ capture_spotcheck).
+axis_a_distress, axis_b_sponsor_capital, calibration_stats, holdout_replication, capture_spotcheck, live_watchlist,
+crm_handoff.
 """
 import os
 import sys
@@ -13,6 +14,20 @@ import uuid
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import connect, init_runs, now_utc  # noqa: E402
 from http_cal import CalClient  # noqa: E402
+
+
+def compact():
+    """Rewrite calibration.duckdb into a fresh file: repeated CREATE OR REPLACE leaves dead pages behind."""
+    import duckdb
+    from common import DB_PATH
+    tmp = os.path.join(os.path.dirname(DB_PATH), "calibration_compact.duckdb")
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    con = duckdb.connect(tmp)
+    con.execute("ATTACH '%s' AS src (READ_ONLY)" % DB_PATH)
+    con.execute("COPY FROM DATABASE src TO calibration_compact")
+    con.close()
+    os.replace(tmp, DB_PATH)
 
 
 def main(mode="live", upto=None):
@@ -37,12 +52,17 @@ def main(mode="live", upto=None):
         return
     import stage4_stats as s4
     s4.calibration_stats(con, run_id)
+    import stage4b_replication as s4b
+    s4b.holdout_replication(con, c, run_id)
     if upto == "stage4":
         return
     import stage5_live as s5
     s5.capture_spotcheck(con, c, run_id)
     s5.live_watchlist(con, c, run_id)
+    import stage6_crm as s6
+    s6.crm_handoff(con, c, run_id)
     con.close()
+    compact()
     print("done; HTTP ledger total %d/300; this run: %d network calls, %d cache hits" % (c.total_calls(), c.session_calls, c.cache_hits))
 
 

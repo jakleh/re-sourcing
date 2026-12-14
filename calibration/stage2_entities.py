@@ -37,6 +37,34 @@ def _name_match(owner_names, acris_names):
     return False
 
 
+def hpd_people(g):
+    """Readable owner / head officer / managing agent strings from one building's HPD contacts."""
+    def s(x):
+        return x.strip() if isinstance(x, str) else ""
+    corp = sorted({s(x) for x in g.loc[g.type == "CorporateOwner", "corporationname"]} - {""})
+    ind = g[g.type.isin(["IndividualOwner", "JointOwner"])]
+    people = sorted({person_name(a, b) for a, b in zip(ind["firstname"], ind["lastname"])} - {""})
+    ho = g[g.type == "HeadOfficer"]
+    heads = sorted({person_name(a, b) for a, b in zip(ho["firstname"], ho["lastname"])} - {""})
+    agents = set()
+    for _, r in g[g.type == "Agent"].iterrows():
+        agents.add(s(r["corporationname"]) or person_name(r["firstname"], r["lastname"]))
+    return "; ".join(corp + people), "; ".join(heads), "; ".join(sorted(agents - {""}))
+
+
+def registration_reflects(owners, seller_names, buyer_names, lastreg, t0):
+    """Whose registration is the current HPD filing for a SOLD building? Returns (label, valid_at_T0)."""
+    s_match = _name_match(owners, seller_names)
+    b_match = _name_match(owners, buyer_names)
+    if s_match and not b_match:
+        return "SELLER (owner name = ACRIS grantor)", True
+    if b_match:
+        return "BUYER (owner name = ACRIS grantee)", False
+    if lastreg is not None and lastreg < t0:
+        return "SELLER (registration last filed before T0; no name match)", True
+    return "LIKELY BUYER (registration filed on/after T0; no name match)", False
+
+
 def contact_keys(ct, own_corp_names):
     """Sponsor keys from one registration's contacts. HeadOfficer: person + business street address.
     Agent (the HPD contact type for the managing agent): agent organization (or the person, when the
@@ -86,16 +114,7 @@ def hpd_entity_resolution(con, c, run_id):
             owners = _owner_names(cts)
             lastreg = max(ts_to_date(x) for x in g["lastregistrationdate"]) if g["lastregistrationdate"].notna().any() else None
             if cohort == "SOLD":
-                s_match = _name_match(owners, sellers.get(doc, []))
-                b_match = _name_match(owners, buyers.get(doc, []))
-                if s_match and not b_match:
-                    reflects, valid = "SELLER (owner name = ACRIS grantor)", True
-                elif b_match:
-                    reflects, valid = "BUYER (owner name = ACRIS grantee)", False
-                elif lastreg is not None and lastreg < t0:
-                    reflects, valid = "SELLER (registration last filed before T0; no name match)", True
-                else:
-                    reflects, valid = "LIKELY BUYER (registration filed on/after T0; no name match)", False
+                reflects, valid = registration_reflects(owners, sellers.get(doc, []), buyers.get(doc, []), lastreg, t0)
             else:
                 reflects, valid = "CURRENT OWNER = OWNER AT T0 (no arm's-length deed since 2024-07-01)", True
             rows.append({"bbl": bbl, "cohort": cohort, "registration_ids": ",".join(str(x) for x in regids),
