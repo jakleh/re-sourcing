@@ -543,7 +543,8 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
 # ---------------------------------------------------------------------------------------------- html
 CSS = """
 :root{--surface:#ffffff;--surface-2:#f6f6f4;--ink:#191919;--ink-2:#666666;--rule:#e4e4e0;--series-1:#257de0;--series-2:#f47230;--warn-bg:#fff1ec;--warn-ink:#9a2f00;--ok-bg:#eef6ff}
-@media (prefers-color-scheme:dark){:root{--surface:#191919;--surface-2:#222222;--ink:#efefef;--ink-2:#9c9c9c;--rule:#333333;--series-1:#338ced;--series-2:#e76624;--warn-bg:#3a1d10;--warn-ink:#ffb08a;--ok-bg:#16263a}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--surface:#191919;--surface-2:#222222;--ink:#efefef;--ink-2:#9c9c9c;--rule:#333333;--series-1:#338ced;--series-2:#e76624;--warn-bg:#3a1d10;--warn-ink:#ffb08a;--ok-bg:#16263a}}
+:root[data-theme=dark]{--surface:#191919;--surface-2:#222222;--ink:#efefef;--ink-2:#9c9c9c;--rule:#333333;--series-1:#338ced;--series-2:#e76624;--warn-bg:#3a1d10;--warn-ink:#ffb08a;--ok-bg:#16263a}
 *{box-sizing:border-box}body{margin:0;background:var(--surface);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif}
 main{max-width:1180px;margin:0 auto;padding:28px 24px 64px}h1{font-size:26px;margin:0 0 4px;letter-spacing:-.01em}
 h2{font-size:19px;margin:36px 0 10px;padding-top:12px;border-top:1px solid var(--rule)}.sub{color:var(--ink-2);margin:0 0 18px}
@@ -707,7 +708,9 @@ def build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_
     verdict = h(sc.get("verdict", "not computed"))
     pv = sc.get("permutation_p_one_sided")
     doc = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Retail Anchor Distress Radar · Manhattan</title><style>%s</style></head><body><main>
+<title>Retail Anchor Distress Radar · Manhattan</title>
+<meta name="claude:search" content="A Manhattan retail anchor distress screen that maps Starbucks and CVS stores to tax lots and their PLUTO owners. It shows pipeline health logs, two sortable landlord lead tables with two-sentence risk briefs, a nearest-store distance chart and an audit of excluded lots. A white data report with blue and orange accents, like a lead list or due-diligence dashboard.">
+<style>%s</style></head><body><main>
 <h1>Retail Anchor Distress Radar · Manhattan</h1>
 <p class="sub">Starbucks + CVS footprints mapped to tax lots (BBL), joined to PLUTO, filtered to private mid-market owners. Run %s · generated %s UTC.</p>
 %s<div class="kpis">%s</div>
