@@ -98,8 +98,13 @@ _ABBR = {"ST": "STREET", "AVE": "AVENUE", "AV": "AVENUE", "PL": "PLACE", "BLVD":
          "W": "WEST", "E": "EAST", "N": "NORTH", "S": "SOUTH"}
 
 
+def txt(v):
+    """Stripped string, or '' for NULL. pandas 3 returns SQL NULL text as NaN (a float), not None."""
+    return "" if pd.isna(v) else str(v).strip()
+
+
 def norm_street(s):
-    toks = re.sub(r"[^A-Z0-9 ]", " ", (s or "").upper()).split()
+    toks = re.sub(r"[^A-Z0-9 ]", " ", txt(s).upper()).split()
     out = []
     for i, t in enumerate(toks):
         if t == "ST" and i == 0 and len(toks) > 1:
@@ -327,7 +332,7 @@ class Pipeline:
         for r in self.q("SELECT * FROM closed_starbucks_cited ORDER BY store_key").itertuples():
             todo.append(("SBUX_CLOSED", r.store_key, "%s, Manhattan, NY" % r.address))
         for r in self.q("SELECT * FROM starbucks_dohmh WHERE bbl IS NULL ORDER BY camis").itertuples():
-            todo.append(("SBUX", r.camis, "%s %s, Manhattan, NY" % ((r.building or "").strip(), (r.street or "").strip())))
+            todo.append(("SBUX", r.camis, "%s %s, Manhattan, NY" % (txt(r.building), txt(r.street))))
         for r in self.q("SELECT * FROM cvs_nys ORDER BY license").itertuples():
             todo.append(("CVS", r.license, ("%s %s" % (r.street_number, r.street_name)).strip() + ", Manhattan, NY"))
         n_lots_est = len(self.q("SELECT 1 FROM starbucks_dohmh WHERE bbl IS NOT NULL")) + len(todo)
