@@ -16,7 +16,7 @@ from common import (ARMS_LENGTH_MIN, CTRL_DEED_LO, FIN_TYPES, LIVE_LOOKBACK, LIV
                     Stage, bbl10, norm_entity, norm_street, norm_text, person_name, ts_to_date)
 from stage1_cohorts import pluto_hygiene_flags
 from stage2_entities import _search, contact_keys, hpd_people
-from stage3_features import flags_from_counts
+from stage3_features import flags_from_counts, master_history
 
 BKREA_PAGES = [
     ("https://bkrea.com/", "home"),
@@ -210,24 +210,29 @@ def live_watchlist(con, c, run_id):
         n_universe = len(u)
         cohort_bbls = set(con.execute("SELECT bbl FROM cohort").df()["bbl"])
         u = u[~u.bbl.isin(cohort_bbls)]
-        m = con.execute("SELECT * FROM acris_master_mn WHERE doc_type='DEED' AND document_amt >= %d" % ARMS_LENGTH_MIN).df()
+        # sold since 2024-07-01 under any recording office (the first run read office 1 only: u0 is that universe)
+        m = con.execute("SELECT document_id, rec_date, document_amt, recorded_office FROM acris_master_all WHERE doc_type='DEED' "
+                        "AND document_amt >= %d" % ARMS_LENGTH_MIN).df()
         m["rec_date"] = pd.to_datetime(m["rec_date"]).dt.date
         l = con.execute("SELECT document_id, bbl FROM acris_legals_mn_recent").df()
-        recent_sold = set(m[m.rec_date >= CTRL_DEED_LO].merge(l, on="document_id")["bbl"])
-        u = u[~u.bbl.isin(recent_sold)]
+        sold_since = m[m.rec_date >= CTRL_DEED_LO].merge(l, on="document_id")
+        u0 = u[~u.bbl.isin(set(sold_since.loc[sold_since.recorded_office == "1", "bbl"]))]
+        u = u[~u.bbl.isin(set(sold_since.bbl))]
         n_unsold = len(u)
+        u0 = u0[~u0["ownertype"].fillna("").isin(["C", "M", "O", "X"])].copy()
         private = ~u["ownertype"].fillna("").isin(["C", "M", "O", "X"])
         u = u[private].copy()
         n_private = len(u)
+        removed = sold_since[sold_since.bbl.isin(set(u0.bbl) - set(u.bbl))]
 
         ecb = con.execute("SELECT * FROM viol_ecb_mn").df()
         dob = con.execute("SELECT * FROM viol_dob_haz_mn").df()
         hpd = con.execute("SELECT * FROM viol_hpd_c_mn").df()
         for df in (ecb, dob, hpd):
             df["signal_date"] = pd.to_datetime(df["signal_date"]).dt.date
-        ecb = ecb[(ecb.signal_date >= lo) & (ecb.signal_date <= hi) & ecb.bbl.isin(set(u.bbl))]
-        dob = dob[(dob.signal_date >= lo) & (dob.signal_date <= hi) & dob.bbl.isin(set(u.bbl))]
-        hpd = hpd[(hpd.signal_date >= lo) & (hpd.signal_date <= hi) & hpd.bbl.isin(set(u.bbl))]
+        ecb = ecb[(ecb.signal_date >= lo) & (ecb.signal_date <= hi) & ecb.bbl.isin(set(u0.bbl))]
+        dob = dob[(dob.signal_date >= lo) & (dob.signal_date <= hi) & dob.bbl.isin(set(u0.bbl))]
+        hpd = hpd[(hpd.signal_date >= lo) & (hpd.signal_date <= hi) & hpd.bbl.isin(set(u0.bbl))]
         cnt = {}
         for _, r in ecb.iterrows():
             d = cnt.setdefault(r["bbl"], {})
@@ -248,6 +253,12 @@ def live_watchlist(con, c, run_id):
         scan = pd.DataFrame(rows)
         scan = scan[scan.signal_A].copy()
         scan["severity"] = scan["dob_hazardous_count_win"] + scan["severe_total_win"]
+        # triggered lots the first run listed that had in fact sold under another recording office (dropped here)
+        gone = scan.merge(u0[["bbl", "address"]], on="bbl").merge(
+            removed.sort_values(["bbl", "rec_date", "document_id"]).drop_duplicates("bbl", keep="last")[
+                ["bbl", "document_id", "rec_date", "document_amt", "recorded_office"]], on="bbl")
+        gone = gone[["bbl", "address", "severity", "document_id", "rec_date", "document_amt", "recorded_office"]].sort_values("bbl")
+        con.execute("CREATE OR REPLACE TABLE live_scan_office_removed AS SELECT * FROM gone")
         scan = scan.merge(u[["bbl", "address", "zipcode", "bldgclass", "ownername", "ownertype", "bldgarea", "unitsres", "yearbuilt"]], on="bbl")
         scan = scan.sort_values(["severity", "bbl"], ascending=[False, True]).reset_index(drop=True)
         n_trig = len(scan)
@@ -297,9 +308,16 @@ def live_watchlist(con, c, run_id):
         # full ACRIS history for the top 30 (recheck "unsold" and show financing vintage, exploratory)
         lg = A.legals_by_bbls(c, list(top.bbl), "acris_legals_live_top")
         lg["bbl"] = [bbl10(a, b, x) for a, b, x in zip(lg.borough, lg.block, lg.lot)]
-        mm = con.execute("SELECT * FROM acris_master_mn").df()
-        mm["rec_date"] = pd.to_datetime(mm["rec_date"]).dt.date
+        mm = master_history(con, "acris_master_all")
         hist = lg[["document_id", "bbl"]].drop_duplicates().merge(mm, on="document_id")
+        # financing vintage as first reported (office 1 only), for the correction note
+        h0 = lg[["document_id", "bbl"]].drop_duplicates().merge(master_history(con, "acris_master_mn"), on="document_id")
+        f0 = h0[h0.doc_type.isin(FIN_TYPES) & (h0.document_amt >= ARMS_LENGTH_MIN)].groupby("bbl")["rec_date"].max()
+        top0 = pd.DataFrame({"bbl": list(top.bbl)})
+        top0["last_financing_event"] = top0.bbl.map(f0)
+        top0["exploratory_refi_wall_4_10y"] = [bool(pd.notna(x) and REFI_LO <= (LIVE_OBS - x).days / 365.25 <= REFI_HI)
+                                               for x in top0.last_financing_event]
+        con.execute("CREATE OR REPLACE TABLE live_top30_office1 AS SELECT * FROM top0")
 
         out = []
         for _, r in top.iterrows():
@@ -356,6 +374,7 @@ def live_watchlist(con, c, run_id):
         st.set(records_in=n_universe, records_out=len(top10), match_rate_pct=100.0 * n_trig / max(1, n_private),
                null_rate_pct=100.0 * (1 - float(out.head(10)["hpd_registered"].mean())) if len(out) else None,
                notes=("%s. Ranking trigger %s (best non-FAIL primary by lift). Universe: %d C/D/S hygiene lots in the SOLD size band -> "
-                      "%d not in a cohort and no DEED >= $1M since 2024-07-01 -> %d private (PLUTO ownertype not C/M/O/X). "
-                      "%d fired signal_A on filings dated %s..%s (match_rate). Top 30 got HPD sponsor + full ACRIS history checks."
-                      % (label, chosen["trigger_id"], n_universe, n_unsold, n_private, n_trig, lo, hi)))
+                      "%d not in a cohort and no DEED >= $1M since 2024-07-01 (any recording office) -> %d private (PLUTO ownertype "
+                      "not C/M/O/X). %d fired signal_A on filings dated %s..%s (match_rate); %d more fired but had sold under another "
+                      "recording office (live_scan_office_removed). Top 30 got HPD sponsor + full ACRIS history checks."
+                      % (label, chosen["trigger_id"], n_universe, n_unsold, n_private, n_trig, lo, hi, len(gone))))

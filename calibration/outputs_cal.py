@@ -96,9 +96,173 @@ def build(con):
     d["shared_deeds"] = con.execute(
         "SELECT count(DISTINCT h.bbl), count(DISTINCT c.bbl), count(DISTINCT h.document_id) FROM holdout_cohort h "
         "JOIN cohort c ON h.document_id = c.document_id WHERE h.cohort = 'SOLD_HOLDOUT' AND c.cohort = 'SOLD'").fetchone()
+    # coverage correction for held-out windows that start before the main violation pulls
+    d["covfix"] = q(con, "SELECT * FROM replication_coverage_fix")
+    pull = d["pull"]
+    lo_s, hi_s, ulo = pull.get("slice_lo"), pull.get("slice_hi"), pull["union_lo"]
+    d["slice"] = {"union_lo": ulo, "slice_lo": lo_s, "slice_hi": hi_s}
+    if lo_s:
+        d["slice"].update({
+            "n_ecb": con.execute("SELECT count(*) FROM viol_ecb_mn WHERE signal_date BETWEEN ? AND ?", [lo_s, hi_s]).fetchone()[0],
+            "n_dob": con.execute("SELECT count(*) FROM viol_dob_haz_mn WHERE signal_date BETWEEN ? AND ?", [lo_s, hi_s]).fetchone()[0],
+            "n_hpd": con.execute("SELECT coalesce(sum(n), 0) FROM viol_hpd_c_mn WHERE signal_date BETWEEN ? AND ?", [lo_s, hi_s]).fetchone()[0]})
+    d["slice"]["early"] = con.execute(
+        "SELECT count(*), sum((cohort='SOLD_HOLDOUT')::int), sum((cohort='UNSOLD_HOLDOUT')::int), max(DATE '%s' - win_lo) "
+        "FROM holdout_cohort WHERE win_lo < DATE '%s'" % (ulo, ulo)).fetchone()
+    d["slice"]["in_window"] = con.execute(
+        "SELECT count(*) FROM feature_events WHERE axis='A' AND signal_date < DATE '%s'" % ulo).fetchone()[0]
+    # post-hoc follow-up (PREREGISTRATION.md Addendum A)
+    d["fu_stats"] = q(con, "SELECT * FROM followup_stats")
+    d["fu_link"] = q(con, "SELECT cohort, count(*) n, sum(hpd_registered::int) registered, sum(b1_linkage_valid::int) valid "
+                          "FROM followup_linkage GROUP BY 1").set_index("cohort")
+    d["fu_feat"] = q(con, "SELECT * FROM followup_features")
+    d["fu_deeds"] = q(con, "SELECT * FROM followup_sibling_deeds")
+    d["fu_clusters"] = con.execute("SELECT count(*), sum(is_mega::int) FROM followup_sponsor_clusters").fetchone()
+    d["fu_keys"] = con.execute("SELECT count(DISTINCT sponsor_key) FROM followup_sponsor_keys").fetchone()[0]
+    d["fu_sibs"] = con.execute("SELECT count(DISTINCT l.sib_bbl), count(DISTINCT CASE WHEN substr(l.sib_bbl, 1, 1) <> '1' THEN l.sib_bbl END) "
+                               "FROM followup_sibling_links l JOIN followup_features f USING (bbl)").fetchone()
+    d["fu_pairkeys"] = q(con, "SELECT p.bbl, p.sib_bbl, string_agg(DISTINCT l.key_type, '+' ORDER BY l.key_type) kt "
+                              "FROM (SELECT DISTINCT bbl, sib_bbl FROM followup_sibling_deeds) p "
+                              "JOIN followup_sibling_links l USING (bbl, sib_bbl) GROUP BY 1, 2")
+    # recording-office correction (Stage 1b + Stage 8)
+    d["ofix"] = q(con, "SELECT * FROM recording_office_fix")
+    d["oflags"] = q(con, "SELECT * FROM recording_office_flag_changes").set_index(["sample", "flag"])
+    d["oaudit"] = dict(con.execute("SELECT k, n FROM recording_office_audit").fetchall())
+    d["ogap"] = q(con, "SELECT * FROM sale_frame_office_gap ORDER BY t0, bbl")
+    d["olive"] = q(con, "SELECT * FROM live_scan_office_removed ORDER BY bbl")
+    d["olive_n"] = con.execute("SELECT count(*) FROM live_scan_triggered").fetchone()[0]
+    d["olive_top_min"] = con.execute("SELECT min(severity) FROM live_watchlist_top30").fetchone()[0]
+    d["olive_top"] = q(con, "SELECT t.rank, t.bbl, t.address, t.last_financing_event, t.exploratory_refi_wall_4_10y, "
+                            "o.last_financing_event AS lfe0, o.exploratory_refi_wall_4_10y AS rw0 FROM live_watchlist_top30 t "
+                            "JOIN live_top30_office1 o USING (bbl) ORDER BY t.rank")
+    d["olots"] = con.execute(
+        "SELECT count(DISTINCT l.bbl) FROM (SELECT document_id, bbl FROM cohort_legals_full UNION SELECT document_id, bbl "
+        "FROM holdout_legals_full) l JOIN acris_master_other_offices USING (document_id) "
+        "WHERE l.bbl IN (SELECT bbl FROM cohort UNION SELECT bbl FROM holdout_cohort)").fetchone()[0]
+    d["n_ctrl_all"] = con.execute("SELECT (SELECT count(*) FROM cohort WHERE cohort='UNSOLD') + "
+                                  "(SELECT count(*) FROM holdout_cohort WHERE cohort='UNSOLD_HOLDOUT')").fetchone()[0]
+    d["n_cohort_all"] = con.execute("SELECT (SELECT count(*) FROM cohort) + (SELECT count(*) FROM holdout_cohort)").fetchone()[0]
+    d["ctrl_fail"] = con.execute(
+        "SELECT count(DISTINCT bbl) FROM (SELECT bbl FROM control_verification_failures UNION ALL "
+        "SELECT bbl FROM control_verification_failures_offices)").fetchone()[0]
     from http_cal import ledger_count
     d["ledger"] = ledger_count()
     return d
+
+
+def plural(n, word):
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
+def fu_row(r):
+    """One row of the post-hoc follow-up table (mirrored in verify_calibration.py)."""
+    a, b, c, dd = int(r["a_sold_trig"]), int(r["b_sold_not"]), int(r["c_unsold_trig"]), int(r["d_unsold_not"])
+    head = "| %s | %s (%d/%d) | %s (%d/%d) |" % (r["trigger"], pct(a / (a + b)), a, a + b, pct(c / (c + dd)), c, c + dd)
+    if str(r["verdict"]).startswith("COUNTS ONLY"):
+        return head + " n/a | n/a | n/a | **%s** |" % r["verdict"]
+    return head + " %sx [%s, %s] | %s [%s, %s] | %s | **%s** |" % (
+        x2(r["lift"]), x2(r["lift_ci_lo"]), x2(r["lift_ci_hi"]), x2(r["odds_ratio"]), x2(r["or_ci_lo"]), x2(r["or_ci_hi"]),
+        p4(r["fisher_p"]), r["verdict"])
+
+
+def fu_facts(d):
+    """Counts the follow-up text quotes, all read from the database."""
+    fs = d["fu_stats"].set_index("trigger_id")
+    lk, fe, dj = d["fu_link"], d["fu_feat"], d["fu_deeds"]
+    by_deed = dj.drop_duplicates("document_id")
+    pk = d["fu_pairkeys"]
+    return {
+        "H": fs.loc["H_S"], "HS": fs.loc["H_S_sponsor_sold"],
+        "n_sold": int(lk.loc["SOLD_HOLDOUT", "n"]), "n_ctrl": int(lk.loc["UNSOLD_HOLDOUT", "n"]),
+        "reg_sold": int(lk.loc["SOLD_HOLDOUT", "registered"]), "val_sold": int(lk.loc["SOLD_HOLDOUT", "valid"]),
+        "reg_ctrl": int(lk.loc["UNSOLD_HOLDOUT", "registered"]), "val_ctrl": int(lk.loc["UNSOLD_HOLDOUT", "valid"]),
+        "sib_sold": int(((fe.cohort == "SOLD_HOLDOUT") & (fe.n_siblings > 0)).sum()),
+        "sib_ctrl": int(((fe.cohort == "UNSOLD_HOLDOUT") & (fe.n_siblings > 0)).sum()),
+        "keys": int(d["fu_keys"]), "clusters": int(d["fu_clusters"][0]), "mega": int(d["fu_clusters"][1]),
+        "sib_lots": int(d["fu_sibs"][0]), "sib_outer": int(d["fu_sibs"][1]),
+        "n_rows": len(dj), "n_deeds": int(dj.document_id.nunique()),
+        "n_outer_deeds": int((by_deed.sib_bbl.str[0] != "1").sum()),
+        "bought": int((by_deed.side == "sponsor bought").sum()), "sold": int((by_deed.side == "sponsor sold").sum()),
+        "unclear": int((by_deed.side == "unclear").sum()),
+        "pairs": len(pk), "pairs_agent_only": int((pk.kt == "Agent").sum()),
+    }
+
+
+OFIX_SAMPLE = {"primary": "Primary", "held_out": "Held-out", "follow_up": "Follow-up (held-out, linked)"}
+
+
+def ofix_side(r, tag):
+    base = "%d/%d vs %d/%d" % (int(r["a_" + tag]), int(r["n_sold"]), int(r["c_" + tag]), int(r["n_unsold"]))
+    if r["lift_" + tag] is None or pd.isna(r["lift_" + tag]):
+        return base
+    return "%s, %sx [%s, %s], p %s" % (base, x2(r["lift_" + tag]), x2(r["lift_ci_lo_" + tag]), x2(r["lift_ci_hi_" + tag]),
+                                       p4(r["fisher_p_" + tag]))
+
+
+def ofix_verdict(v):
+    v = str(v)
+    return "exploratory" if v.startswith("exploratory") else ("counts only" if v.startswith("COUNTS ONLY") else v)
+
+
+def ofix_row(r):
+    """One row of the recording-office correction table (mirrored in verify_calibration.py)."""
+    vb, va = ofix_verdict(r["verdict_before"]), ofix_verdict(r["verdict_after"])
+    return "| %s | %s | %s | %s | %s |" % (
+        OFIX_SAMPLE[r["sample"]], r["trigger"], ofix_side(r, "before"), ofix_side(r, "after") if r["changed"] else "unchanged",
+        ("%s (unchanged)" % va) if vb == va else "**%s -> %s**" % (vb, va))
+
+
+def office_facts(d):
+    """Counts the correction text quotes, all read from the database."""
+    fx, fl, au = d["ofix"], d["oflags"], d["oaudit"]
+    fd = d["fu_deeds"]
+    new = fd[~fd.first_report.astype(bool)].drop_duplicates("document_id")
+    vch = fx[fx.verdict_changed.astype(bool)]
+    top = d["olive_top"]
+
+    def f(sample, flag, k):
+        return int(fl.loc[(sample, flag), k])
+    return {
+        "n_docs": int(au["other_office_documents"]), "mn_deeds": int(au["mn_deeds_1m_docid_2023_2026"]),
+        "mn_other": int(au["mn_deeds_1m_docid_2023_2026_other_office"]), "gap": int(au["frame_gap_lots"]),
+        "pool": int(au["scope_pool_lots"]), "t0_moved": int(au["eligible_sales_t0_moved"]),
+        "ctrl_fail": int(d["ctrl_fail"]), "n_ctrl": int(d["n_ctrl_all"]), "olots": int(d["olots"]), "n_cohort": int(d["n_cohort_all"]),
+        "vch": vch, "n_changed": int(fx.changed.astype(bool).sum()), "fu": fx[(fx["sample"] == "follow_up") & (fx.trigger_id == "H_S")].iloc[0],
+        "b1_deed": fx[(fx["sample"] == "primary") & (fx.trigger_id == "B1_deed")].iloc[0],
+        "hold_off": (f("primary", "long_hold", "on_to_off_sold"), f("primary", "long_hold", "on_to_off_ctrl"),
+                     f("held_out", "long_hold", "on_to_off_sold"), f("held_out", "long_hold", "on_to_off_ctrl")),
+        "refi_on": (f("primary", "refi_wall", "off_to_on_sold") + f("primary", "refi_wall", "off_to_on_ctrl"),
+                    f("primary", "refi_wall", "on_to_off_sold") + f("primary", "refi_wall", "on_to_off_ctrl"),
+                    f("held_out", "refi_wall", "off_to_on_sold") + f("held_out", "refi_wall", "off_to_on_ctrl"),
+                    f("held_out", "refi_wall", "on_to_off_sold") + f("held_out", "refi_wall", "on_to_off_ctrl")),
+        "crm_hist": sum(f(sm, "refi_wall", k) for sm in ("primary", "held_out") for k in ("off_to_on_sold", "on_to_off_sold")),
+        "crm_live": int((top.exploratory_refi_wall_4_10y.astype(bool) != top.rw0.astype(bool)).sum()),
+        "fu_new": len(new), "fu_new_outer": int((new.sib_bbl.str[0] != "1").sum()), "fu_new_mn": int((new.sib_bbl.str[0] == "1").sum()),
+        "fu_new_bought": int((new.side == "sponsor bought").sum()),
+        "fu_on_sold": f("follow_up", "sibling_sale_win", "off_to_on_sold"), "fu_on_ctrl": f("follow_up", "sibling_sale_win", "off_to_on_ctrl"),
+        "live_gone": len(d["olive"]), "live_left": int(d["olive_n"]),
+        "live_top_ok": bool(len(d["olive"]) == 0 or d["olive"].severity.max() < d["olive_top_min"]),
+    }
+
+
+def onoff(on, off):
+    return "on for %d buildings%s" % (on, "" if off == 0 else ", off for %d" % off)
+
+
+def office_verdict_text(O):
+    """The correction's effect on verdicts, in words (mirrored in verify_calibration.py)."""
+    v = O["vch"]
+    prim = v[(v["sample"] == "primary") & ~v.verdict_before.str.startswith("exploratory")]
+    head = ("no control turns out to have sold" if O["ctrl_fail"] == 0 else
+            "%d of the %s controls turn out to have sold" % (O["ctrl_fail"], "{:,}".format(O["n_ctrl"])))
+    head += ", no sale date moves" if O["t0_moved"] == 0 else ", %d sale dates move" % O["t0_moved"]
+    head += " and no primary verdict changes" if len(prim) == 0 else " and %d primary verdicts change" % len(prim)
+    if not len(v):
+        return head + ", nor does any other verdict"
+    return head + ". %s: %s" % ("One other verdict changes" if len(v) == 1 else "%d verdicts change" % len(v), "; ".join(
+        "the %s row \"%s\" moves from %sx (%s) to %sx (%s)" % (
+            {"primary": "primary", "held_out": "held-out", "follow_up": "follow-up"}[r.sample], r.trigger, x2(r.lift_before),
+            r.verdict_before, x2(r.lift_after), r.verdict_after) for r in v.itertuples()))
 
 
 def brief_md(d):
@@ -167,6 +331,17 @@ def brief_md(d):
           "| Axis B2: ACRIS Mortgage/Hold Pressure | **%s** | %sx | %s | Long-hold half fires for %s of buildings and points the wrong way; refinancing-wall half is positive (exploratory) |" % (
               B2.verdict, x2(B2.lift), p4(B2.fisher_p), pct((S.loc["B2_hold", "a_sold_trig"] + S.loc["B2_hold", "c_unsold_trig"]) / (S.loc["B2_hold", "n_sold"] + S.loc["B2_hold", "n_unsold"]))),
           "| A + B Combined | **%s** | %sx | %s | Inherits B1's bias and B2's breadth |" % (AB.verdict, x2(AB.lift), p4(AB.fisher_p)), ""]
+    F = fu_facts(d)
+    L += ["**Post-hoc follow-up (does a sponsor's recent sale of another building make this one *less* likely to sell?):** "
+          "pre-registered before the data that decides it was pulled and run on held-out sales only, it is **%s**: %sx (p = %s), the opposite "
+          "direction and not significant, on the %d of %d held-out sales that could be linked to a sponsor. It does not change "
+          "the B1 verdict. Details below the held-out replication." % (
+              F["H"].verdict, x2(F["H"].lift), p4(F["H"].fisher_p), F["val_sold"], F["n_sold"]), ""]
+    O = office_facts(d)
+    L += ["**Data correction (2026-12-14), made after the first run:** ACRIS files some Manhattan deeds and mortgages under "
+          "another borough's recording office, and the first run read Manhattan's office only. With every office included, "
+          "%s. Every number in this brief includes the correction; before-and-after values are in *Correction: documents "
+          "filed under other ACRIS recording offices*, below the follow-up." % office_verdict_text(O), ""]
 
     L += ["## Calibration results (pre-registered primary tests, then exploratory components)", "",
           "Primary sample: %d SOLD vs %d matched UNSOLD. \"linked\" = buildings whose HPD registration is valid at T0 "
@@ -199,14 +374,125 @@ def brief_md(d):
           "in-sample (%d triggered) but %sx held out; treat that as a lead to test, not a finding."
           % (x2(S.loc["B2_refi", "lift"]), x2(R.loc["B2_refi", "lift"]), x2(A.lift), x2(R.loc["A", "lift"]),
              int(S.loc["A_c1", "n_triggered"]), x2(R.loc["A_c1", "lift"])), ""]
+    sl, fx = d["slice"], d["covfix"]
+    n_chg = int(fx.changed.sum())
+    if sl.get("slice_lo"):
+        L += ["**Coverage correction (2026-12-14).** %d of the %s held-out windows (%d sales, %d controls) began up to %d days "
+              "before the Manhattan violation pulls, which started at the primary sample's earliest window (%s). The missing "
+              "days, %s to %s, were pulled for the same three datasets (%s ECB, %s DOB hazardous-type and %s HPD Class C "
+              "filings). %s" % (
+                  sl["early"][0], "{:,}".format(ho_n_sold + ho_n_unsold), sl["early"][1], sl["early"][2], sl["early"][3], sl["union_lo"],
+                  sl["slice_lo"], sl["slice_hi"], "{:,}".format(sl["n_ecb"]), "{:,}".format(sl["n_dob"]), "{:,}".format(sl["n_hpd"]),
+                  ("None of them falls inside any held-out building's window, so this correction changed no replicated "
+                   "number and nothing in the CRM file." if sl["in_window"] == 0 and n_chg == 0 else
+                   "%d of them fall inside a held-out window; %d replicated triggers changed (table `replication_coverage_fix` "
+                   "has before and after)." % (sl["in_window"], n_chg))), ""]
+
+    H, HS = F["H"], F["HS"]
+    L += ["### Post-hoc follow-up: does a sibling sale predict *fewer* sales? (held-out only; pre-registered in Addendum A)", "",
+          "**Labeled post-hoc; the Axis B1 verdict above (%s) is unchanged.** B1 came out at %sx, below 1, which raised the "
+          "reverse reading: a sponsor that recently sold another building has cash from that sale, so it may be *less* likely "
+          "to sell this one. Because the idea came after the in-sample result, it was written into "
+          "`PREREGISTRATION.md` (Addendum A, commit 7e99860) with a fixed decision rule before the data that decides it was "
+          "pulled, and tested only on the %d held-out sales and their %d controls. In-sample, the sibling-deed part of B1 had "
+          "already pointed the other way (%sx, p = %s); the %sx came from sibling violations, which this test leaves out." % (
+              B1.verdict, x2(B1.lift), F["n_sold"], F["n_ctrl"], x2(S.loc["B1_deed", "lift"]), p4(S.loc["B1_deed", "fisher_p"]),
+              x2(B1.lift)), "",
+          "Trigger `sibling_sale_win`: a linked, non-quarantined sibling (same HPD head officer or managing agent at the same "
+          "business address, any borough) had an ACRIS deed of $1M+ recorded inside the subject's window [T0-545d, T0-180d]. "
+          "Decision rule, fixed in advance: SUPPORTED needs lift <= 0.40 and Fisher p < 0.05; lift < 1 with p < 0.05 but above "
+          "0.40 is DIRECTION CONFIRMED, WEAK; fewer than 10 linked held-out sales or fewer than 10 triggered buildings is NOT "
+          "TESTABLE; anything else is NOT SUPPORTED. The sponsor-side version is tested the same way only if 10 or more "
+          "buildings trigger; otherwise only its counts are reported.", "",
+          "| Test (held-out, linked buildings) | SOLD rate | UNSOLD rate | Lift [95% CI] | Odds ratio [95% CI] | Fisher p | Pre-registered decision |",
+          "|---|---|---|---|---|---|---|",
+          fu_row(H), fu_row(HS), "",
+          "**Result: %s.** Buildings whose sponsor had a sibling sale in the window sold *more* often, not less (%s vs %s), but "
+          "the interval runs from %s to %s and p = %s, so the data neither support the hypothesis nor establish the opposite. "
+          "Being post-hoc and not significant, the %sx is not a signal to use either. Before the recording-office correction "
+          "below, the same test gave %sx (p = %s, %s); the correction found %d more in-window sibling deeds (%d of them sponsor "
+          "purchases), and the decision is the same." % (
+              H.verdict, pct(H.sold_rate), pct(H.unsold_rate), x2(H.lift_ci_lo), x2(H.lift_ci_hi), p4(H.fisher_p), x2(H.lift),
+              x2(O["fu"].lift_before), p4(O["fu"].fisher_p_before), O["fu"].verdict_before, O["fu_new"], O["fu_new_bought"]), "",
+          "- **How many buildings could be linked:** %d of the %d held-out sales (%s). %d are HPD-registered, but for most of "
+          "them the registration already reflects the buyer. %d of the %d controls are registered and usable. %d of the %d "
+          "linked sales and %d of the %d linked controls have at least one sibling (%s distinct sponsor keys, %d of them "
+          "quarantined for covering more than 50 buildings; %s sibling lots, %s outside Manhattan)." % (
+              F["val_sold"], F["n_sold"], pct(F["val_sold"] / F["n_sold"]), F["reg_sold"], F["val_ctrl"], F["n_ctrl"],
+              F["sib_sold"], F["val_sold"], F["sib_ctrl"], F["val_ctrl"], "{:,}".format(F["keys"]),
+              F["mega"], "{:,}".format(F["sib_lots"]), "{:,}".format(F["sib_outer"])),
+          "- **What the sibling sales were:** %d distinct deeds fell inside a window (%d subject-sibling-deed rows; %s). "
+          "Matching the ACRIS grantor and grantee names against the owner on the sibling's current HPD registration, the "
+          "sponsor was the **buyer** on %d, the **seller** on %d, and %d are unclear. Only %d buildings (%s and %s) had a "
+          "sponsor-side sale in the window, below the 10 the rule needs, so that version is counts only." % (
+              F["n_deeds"], F["n_rows"], "all on Manhattan siblings" if F["n_outer_deeds"] == 0 else
+              "%d on a sibling outside Manhattan" % F["n_outer_deeds"], F["bought"], F["sold"], F["unclear"], int(HS.n_triggered),
+              plural(int(HS.a_sold_trig), "sale"), plural(int(HS.c_unsold_trig), "control")),
+          "- **The HPD caveat, restated:** HPD keeps only each building's current registration. A sale can be linked only while "
+          "the seller's registration is still on file, which left %d of the %d held-out sales out and makes the %d that remain "
+          "a non-random group. And a sibling the sponsor sold is usually re-registered by its buyer and drops out of the "
+          "sponsor's cluster, so the sibling sales this test can see are mostly purchases (%d of %d deeds) and the sponsor-side "
+          "sales the idea is about are nearly invisible. Answering it properly needs dated registration snapshots or an owner "
+          "map (Day 1 spec, item 5)." % (
+              F["n_sold"] - F["val_sold"], F["n_sold"], F["val_sold"], F["bought"], F["n_deeds"]),
+          "- **Other limits:** %d of the %d subject-sibling pairs with an in-window deed are linked only through a shared "
+          "managing agent, so a \"sibling\" is often another client of the same manager rather than the same owner (the same "
+          "key rule as B1). Timing: the held-out sales' own HPD contacts and deed parties had been pulled for the CRM file "
+          "before Addendum A was written, so the number of linkable sales was already visible; nothing that links a held-out "
+          "building to its siblings (the controls' contacts, the citywide name search, sibling registrations, other-borough "
+          "sibling legals, deed parties) had been pulled. The deed records come from the Stage 1 ACRIS table (office 1, pulled "
+          "for the cohort build) and the other-office table added by the correction; neither says which buildings are "
+          "siblings (see the note at the end of `PREREGISTRATION.md`)." % (
+              F["pairs_agent_only"], F["pairs"]), ""]
+
+    gl = O["gap"]
+    ho_, rf = O["hold_off"], O["refi_on"]
+    L += ["### Correction: documents filed under other ACRIS recording offices (2026-12-14)", "",
+          "ACRIS's `recorded_borough` is the recording office a document was filed under, not the borough of the property. "
+          "The first run read every Manhattan building's deeds and mortgages from office 1 only. Most documents citywide carry "
+          "office 1, but some Manhattan ones carry office 2, 3 or 4: %d of the %s Manhattan deeds of $1M+ with 2023-2026 "
+          "document IDs (%s). Going the other way, most deeds on sibling buildings outside Manhattan carry office 1, and the "
+          "first run had looked those up under offices 2-5 only. One request pulled every deed and mortgage of $1M+ filed under "
+          "another office, with the same filters as the Stage 1 pull (%s documents), and every step that reads ACRIS history "
+          "now uses all offices. No sample was redrawn, and no definition, window or threshold changed." % (
+              O["mn_other"], "{:,}".format(O["mn_deeds"]), pct(O["mn_other"] / O["mn_deeds"]), "{:,}".format(O["n_docs"])), "",
+          "- **The samples hold.** Checked against every office, %s of the %s controls (primary and held-out) had an "
+          "arm's-length sale between 2024-07-01 and 2026-12-01, and %s. %d of the %s sampled buildings have at least one "
+          "deed or mortgage filed under another office; those records are what moved the numbers below." % (
+              "none" if O["ctrl_fail"] == 0 else O["ctrl_fail"], "{:,}".format(O["n_ctrl"]),
+              "no eligible sale moves to an earlier sale date" if O["t0_moved"] == 0 else
+              "%d eligible sales move to an earlier sale date" % O["t0_moved"], O["olots"], "{:,}".format(O["n_cohort"])),
+          "- **The sale frame missed %s:** scope-eligible sales (C/D/S, $3M-$30M, recorded 2025-01-01 to 2026-10-31) filed "
+          "under another office, against %d in the frame (%s of the total). They are in neither sample nor in "
+          "`crm_handoff.csv`; `CRM_HANDOFF.md` lists them so they can be added by hand." % (
+              plural(gl, "sale"), O["pool"], pct(gl / (gl + O["pool"]))),
+          "- **What changed underneath:** long hold switched off where an earlier deed turned up (primary: %d sales, %d "
+          "controls; held-out: %d sales, %d controls), and the refinancing wall changed where a mortgage turned up (primary: "
+          "%s; held-out: %s). In the follow-up, %d more in-window sibling deeds were found (%d on siblings outside Manhattan "
+          "filed under office 1, %d on Manhattan siblings filed under offices 3-4); the trigger switched on for %s and %s." % (
+              ho_[0], ho_[1], ho_[2], ho_[3], onoff(rf[0], rf[1]), onoff(rf[2], rf[3]), O["fu_new"], O["fu_new_outer"],
+              O["fu_new_mn"], plural(O["fu_on_sold"], "sale"), plural(O["fu_on_ctrl"], "control")),
+          "- **Live list and CRM file:** %s that fired on the live scan had in fact sold since 2024-07-01 under another office "
+          "and %s dropped (%s triggered lots remain; %s). In `crm_handoff.csv`, `refi_wall_4_10y` changed "
+          "on %s and %s; `signal_A_fired` and every other signal column are unchanged." % (
+              plural(O["live_gone"], "lot"), "is" if O["live_gone"] == 1 else "are", "{:,}".format(O["live_left"]),
+              "none scored high enough for the top 30, which is unchanged" if O["live_top_ok"] else
+              "some scored high enough for the top 30, so the list changed",
+              plural(O["crm_hist"], "historical sale"), plural(O["crm_live"], "live row")), "",
+          "| Sample | Trigger | As first reported (SOLD vs UNSOLD triggered, lift [95% CI], p) | Corrected | Verdict |",
+          "|---|---|---|---|---|"]
+    for _, row in d["ofix"].iterrows():
+        L.append(ofix_row(row))
+    L += [""]
 
     L += ["## Entity resolution and fee-manager audit", "",
           "- **Cohort build:** %s Manhattan `DEED` documents of $3M-$30M -> %d eligible C/D/K/O/S buildings after hygiene "
           "filters (funnel in `calibration.duckdb`, table `sold_hygiene_funnel`) -> %d C/D/S -> %d sampled with seed 42. "
           "Controls: %d buildings matched on building class and ZIP (%d at that level), inside the SOLD size band "
           "(%s-%s sq ft), with no arm's-length deed of $1M+ from 2024-07-01 to 2026-12-01, re-checked against each lot's full "
-          "ACRIS history (0 failures)." % ("{:,}".format(deeds), elig, pool, n_sold, n_unsold,
-                                           int((d["features"].match_level == "bldgclass+zipcode").sum()), "{:,.0f}".format(lo_area), "{:,.0f}".format(hi_area)),
+          "ACRIS history under every recording office (%s)." % (
+              "{:,}".format(deeds), elig, pool, n_sold, n_unsold, int((d["features"].match_level == "bldgclass+zipcode").sum()),
+              "{:,.0f}".format(lo_area), "{:,.0f}".format(hi_area), plural(int(d["ctrl_fail"]), "failure")),
           "- **Section-5 scope fallback applied:** HPD registration covers only %s of the eligible store (K) and office (O) "
           "buildings, so the primary cohort is C/D/S, where HPD registration is required (3+ residential units)." % pct(ko_cov),
           "- **HPD coverage:** %d of %d cohort buildings (%s) have an HPD registration." % (reg_total, n_sold + n_unsold, pct(reg_total / (n_sold + n_unsold))),
@@ -254,7 +540,7 @@ def brief_md(d):
     L += ["## Top 10 live watchlist (December 2026) - Exploratory / Unvalidated", "",
           "**No primary trigger passed, so this list is not validated.** Per the pre-registered rule it ranks by the best "
           "non-failing trigger (Axis A) on filings dated 2025-12-14 to 2026-12-14, among Manhattan C/D/S buildings in the "
-          "SOLD size band with no arm's-length deed since 2024-07-01. One filter was added after pre-registration: lots that "
+          "SOLD size band with no arm's-length deed since 2024-07-01 under any ACRIS recording office. One filter was added after pre-registration: lots that "
           "PLUTO lists as government or tax-exempt owned (owner type C, M, O or X) are left out as non-brokerage targets. Expect a flagged building to sell at roughly %s-%sx "
           "the base rate (held-out and in-sample lift), about %s a year against the spec's assumed 2%%. Full filing lists are "
           "in `live_watchlist.csv`; ranks 1-30 are in `crm_handoff.csv`." % (
@@ -275,9 +561,10 @@ def brief_md(d):
     L += ["## Day 1 internal CRM calibration spec", "",
           "Public data can say whether a flagged building sold. Only a brokerage's own records can say what the brokerage knew. "
           "The handoff file `crm_handoff.csv` (dictionary: `CRM_HANDOFF.md`) is built so BKREA can do this with its own CRM "
-          "and tools, without this repo: all %d eligible sales (%d flagged by Axis A, %d not) plus the %d live-watchlist "
-          "buildings, public-record columns filled, CRM columns blank. Nothing here is computed from the blank columns." % (
-              n_hist, n_flag, n_hist - n_flag, n_live), "",
+          "and tools, without this repo: all %d eligible sales in the frame (%d flagged by Axis A, %d not) plus the %d "
+          "live-watchlist buildings, public-record columns filled, CRM columns blank; `CRM_HANDOFF.md` lists %s filed under "
+          "another ACRIS recording office that the frame missed. Nothing here is computed from the blank columns." % (
+              n_hist, n_flag, n_hist - n_flag, n_live, plural(len(d["ogap"]), "more sale")), "",
           "1. **Join on BBL, not names.** Each row carries the 10-digit BBL; owner names (ACRIS grantor and grantee, HPD owner, "
           "head officer and managing agent) are a secondary, confirm-by-hand match.",
           "2. **Split every sale three ways; this is the core.** For each sale BKREA did not handle, record whether it (a) never "
@@ -299,10 +586,11 @@ def brief_md(d):
           "- **Axis B1 is biased against itself.** Sellers that liquidated several buildings have fewer buildings left on file, "
           "and sold siblings are now registered to their buyers. Linked SOLD buildings average %.1f siblings versus %.1f for "
           "UNSOLD; among those with at least one sibling, B1 fired for %d of %d SOLD and %d of %d UNSOLD. A deed on a "
-          "still-registered sibling is mostly the current registrant buying, not selling. Read the B1 FAIL as \"not testable "
-          "with current-only HPD data\", not as proof that sponsor distress is irrelevant." % (
+          "still-registered sibling is mostly the current registrant buying, not selling (on held-out data, %d of %d in-window "
+          "sibling deeds). Read the B1 FAIL as \"not testable with current-only HPD data\", not as proof that sponsor distress "
+          "is irrelevant." % (
               sib.loc["SOLD", "avg_sib"], sib.loc["UNSOLD", "avg_sib"], int(sib.loc["SOLD", "b1_with_sib"]), int(sib.loc["SOLD", "with_sib"]),
-              int(sib.loc["UNSOLD", "b1_with_sib"]), int(sib.loc["UNSOLD", "with_sib"])),
+              int(sib.loc["UNSOLD", "b1_with_sib"]), int(sib.loc["UNSOLD", "with_sib"]), F["bought"], F["n_deeds"]),
           "- **Some triggers could never pass.** The maximum possible lift is 1 / UNSOLD rate: %sx for B1 and %sx for B2, both "
           "under 2.5x. Long hold fires for most buildings because ACRIS deeds of $1M+ are searched only back to 2009 (a building "
           "with none counts as long-held). Definitions came from the spec and were not changed after seeing results." % (
@@ -325,7 +613,8 @@ def brief_md(d):
           "every sale not publicly credited) is only a theoretical idea. It cannot be computed until CRM records define its "
           "inputs, so no such number appears here. `CRM_HANDOFF.md` lists the columns that would make it a direct count.",
           "- **Budget.** %d of the 300 allowed HTTP requests were used (ledger: `logs/http_ledger.tsv`, including 2 manual "
-          "reachability checks). `python3 run_calibration.py replay` rebuilds everything from the cached responses with zero "
+          "reachability checks and 2 diagnostic counts of ACRIS documents by recording office; a few early responses that the "
+          "corrected pipeline no longer reads stay cached as an audit trail, see `README.md`). `python3 run_calibration.py replay` rebuilds everything from the cached responses with zero "
           "network calls. The 13 bkrea.com pages are third-party content and are not committed to the repo (their SHA-256 "
           "hashes are in `data/raw/index.tsv`); on a fresh clone, `python3 run_calibration.py live` fetches them once." % d["ledger"], ""]
     L += ["**Sources** (NYC Open Data, Socrata SODA API; Last-Modified header at pull time):", ""]
@@ -351,6 +640,7 @@ def crm_md(d):
     n_buyer_date = int(refl.str.startswith("LIKELY BUYER").sum())
     A = stats.loc["A"]
     p_trig = float(A.p_sale_given_trigger)
+    gap, O = d["ogap"], office_facts(d)
     L = ["# CRM handoff: public-record signal file for a brokerage CRM", "",
          "**File:** `crm_handoff.csv`: %d rows x %d columns, UTF-8, comma-separated, one header row. Built 2026-12-14 from NYC "
          "public records and public bkrea.com pages only. It holds no BKREA data, and nothing in this repo is computed from the "
@@ -363,11 +653,11 @@ def crm_md(d):
          "## Rows", "",
          "| `row_type` | Rows | What they are |", "|---|---|---|",
          "| `historical_sale` | %d | Every Manhattan multifamily or mixed-use (building class C, D, S) sale of $3M-$30M recorded "
-         "2025-01-01 to 2026-10-31 that passed the hygiene filters, one row per building, flagged or not. %d have "
-         "`signal_A_fired` = yes; the other %d are the comparison group. %d were the kill-test sample and %d the held-out "
-         "check (`analysis_sample` = primary / holdout). |" % (len(hist), n_flag, len(hist) - n_flag,
-                                                              int((hist.analysis_sample == "primary").sum()),
-                                                              int((hist.analysis_sample == "holdout").sum())),
+         "2025-01-01 to 2026-10-31 that passed the hygiene filters, one row per building, flagged or not (%s filed under "
+         "another ACRIS recording office are listed under *Known gap* instead). %d have `signal_A_fired` = yes; the other %d "
+         "are the comparison group. %d were the kill-test sample and %d the held-out check (`analysis_sample` = primary / "
+         "holdout). |" % (len(hist), plural(len(gap), "more sale"), n_flag, len(hist) - n_flag,
+                          int((hist.analysis_sample == "primary").sum()), int((hist.analysis_sample == "holdout").sum())),
          "| `live_watchlist` | %d | Unsold buildings ranked by building-distress filings in the 12 months to 2026-12-14. "
          "**Exploratory / Unvalidated:** the signal did not pass the kill-test. |" % len(live), "",
          "Historical rows are sorted by sale date, newest first, flagged and unflagged together; live rows follow by rank.", "",
@@ -454,8 +744,20 @@ def crm_md(d):
          "7. **Live rows are a forward log, not a test.** Record contacts, pitches and outcomes as they happen. At the brief's "
          "estimate of about %s a year for a flagged building (which assumes a 2%% base rate), %d buildings imply roughly %.1f "
          "expected sales a year, far too few to confirm or reject the signal." % (prob(p_trig), len(live), len(live) * p_trig), "",
-         "## Limits", "",
+         "## Known gap: sales filed under another ACRIS recording office", "",
+         "ACRIS's `recorded_borough` is the recording office a document was filed under, not the property's borough. The sale "
+         "frame behind this file read office 1 only, so these %s, which pass the same filters (C/D/S, $3M-$30M, recorded "
+         "2025-01-01 to 2026-10-31, whole-lot deed, PLUTO hygiene) but were filed under another office, are not in it. They "
+         "were found after the file was built (2026-12-14). Add them by hand if the CRM tracks them; their signal columns were "
+         "not computed." % plural(len(gap), "sale"), "",
+         "| BBL | Address | Sale date (T0) | Recorded | Price | ACRIS document ID | Office |", "|---|---|---|---|---|---|---|"] + [
+         "| %s | %s | %s | %s | %s | %s | %s |" % (x.bbl, esc(x.address).title(), pd.to_datetime(x.t0).date(), pd.to_datetime(x.rec_date).date(),
+                                                money(float(x.document_amt)), x.document_id, x.recorded_office) for x in gap.itertuples()] + [
+         "", "## Limits", "",
          "- Public records only. Filings and sales are facts; whether BKREA knew is not, and nothing here guesses it.",
+         "- ACRIS history here reads every recording office (corrected 2026-12-14: `refi_wall_4_10y` changed on %s and %s; "
+         "`signal_A_fired` and the other signal columns did not change)." % (plural(O["crm_hist"], "historical row"),
+                                                                           plural(O["crm_live"], "live row")),
          "- `signal_A_fired` was WEAK / MIXED in the kill-test: lift %sx in-sample (p = %s), %sx held out (p = %s). It is a "
          "modest association, not a validated lead score." % (x2(A.lift), p4(A.fisher_p), x2(rep.loc["A", "lift"]), p4(rep.loc["A", "fisher_p"])),
          "- HPD contacts are current only, and PLUTO attributes are current (26v3). ACRIS data run through 2026-11-30.",
@@ -606,6 +908,66 @@ def table_html(df, cols, num=()):
     return "".join(h)
 
 
+def fu_html(d):
+    """Post-hoc follow-up card: same numbers as the brief's follow-up section."""
+    F = fu_facts(d)
+    rows = []
+    for tid in ("H_S", "H_S_sponsor_sold"):
+        x = F["H"] if tid == "H_S" else F["HS"]
+        a, b, c, dd = int(x.a_sold_trig), int(x.b_sold_not), int(x.c_unsold_trig), int(x.d_unsold_not)
+        counts_only = str(x.verdict).startswith("COUNTS ONLY")
+        rows.append({"trigger": x.trigger, "sold": "%s (%d/%d)" % (pct(a / (a + b)), a, a + b),
+                     "unsold": "%s (%d/%d)" % (pct(c / (c + dd)), c, c + dd),
+                     "lift": "n/a" if counts_only else "%sx [%s, %s]" % (x2(x.lift), x2(x.lift_ci_lo), x2(x.lift_ci_hi)),
+                     "or": "n/a" if counts_only else "%s [%s, %s]" % (x2(x.odds_ratio), x2(x.or_ci_lo), x2(x.or_ci_hi)),
+                     "p": "n/a" if counts_only else p4(x.fisher_p), "decision": x.verdict})
+    sides = pd.DataFrame([{"side": "Sponsor bought the sibling", "n": F["bought"]},
+                          {"side": "Sponsor sold the sibling", "n": F["sold"]},
+                          {"side": "Unclear (names do not match either side)", "n": F["unclear"]}])
+    H = F["H"]
+    return "".join([
+        "<h2>Post-hoc follow-up (held-out only): does a sibling sale predict fewer sales?</h2><div class=\"card\">",
+        "<p><b>Labeled post-hoc; the Axis B1 verdict is unchanged.</b> Hypothesis (pre-registered in Addendum A before the data "
+        "that decides it was pulled): a sponsor that recently sold another building is <i>less</i> likely to sell this one (lift &lt; 1). "
+        "Tested on the %d of %d held-out sales and %d of %d controls that could be linked to a sponsor. "
+        "Result: <span class=\"chip expl\">%s</span> %sx, p %s; the opposite direction and not significant.</p>" % (
+            F["val_sold"], F["n_sold"], F["val_ctrl"], F["n_ctrl"], html.escape(str(H.verdict)), x2(H.lift), p4(H.fisher_p)),
+        table_html(pd.DataFrame(rows), [("trigger", "Test (held-out, linked buildings)"), ("sold", "SOLD rate"), ("unsold", "UNSOLD rate"),
+                                        ("lift", "Lift [95% CI]"), ("or", "Odds ratio [95% CI]"), ("p", "Fisher p"),
+                                        ("decision", "Pre-registered decision")], num=("p",)),
+        "<p class=\"note\">Decision rule fixed in advance: SUPPORTED needs lift &le; 0.40 and p &lt; 0.05; lift &lt; 1 with "
+        "p &lt; 0.05 is DIRECTION CONFIRMED, WEAK; fewer than 10 linked sales or triggered buildings is NOT TESTABLE.</p>",
+        "<p>The %d in-window sibling deeds, by the sponsor's side (ACRIS grantor / grantee names against the sibling's current "
+        "HPD owner):</p>" % F["n_deeds"],
+        table_html(sides, [("side", "Sponsor's side of the deed"), ("n", "Deeds")], num=("n",)),
+        "<p class=\"note\">HPD keeps only each building's current registration: only %d of %d held-out sales could be linked, "
+        "and a sibling the sponsor sold usually drops out of the sponsor's cluster once its buyer re-registers it, so the "
+        "sibling sales this test can see are mostly purchases.</p></div>" % (F["val_sold"], F["n_sold"])])
+
+
+def office_html(d):
+    """Recording-office correction card: the same rows as the brief's correction table."""
+    O = office_facts(d)
+    fx = d["ofix"].copy()
+    fx["sample_f"] = fx["sample"].map(OFIX_SAMPLE)
+    fx["before_f"] = [ofix_side(r, "before") for _, r in fx.iterrows()]
+    fx["after_f"] = [ofix_side(r, "after") if r["changed"] else "unchanged" for _, r in fx.iterrows()]
+    fx["verdict_f"] = [("%s (unchanged)" % ofix_verdict(r["verdict_after"])) if not r["verdict_changed"] else
+                       "%s \u2192 %s" % (ofix_verdict(r["verdict_before"]), ofix_verdict(r["verdict_after"])) for _, r in fx.iterrows()]
+    return "".join([
+        "<h2>Correction: documents filed under other ACRIS recording offices</h2><div class=\"card\">",
+        "<p>ACRIS's <code>recorded_borough</code> is the recording office, not the property's borough. The first run read "
+        "Manhattan buildings' deeds and mortgages from office 1 only, yet %d of the %s Manhattan deeds of $1M+ with 2023-2026 "
+        "document IDs carry another office. One request added every office (%s documents) and the pipeline was re-run "
+        "unchanged otherwise: %s.</p>" % (O["mn_other"], "{:,}".format(O["mn_deeds"]), "{:,}".format(O["n_docs"]),
+                                         html.escape(office_verdict_text(O))),
+        table_html(fx, [("sample_f", "Sample"), ("trigger", "Trigger"), ("before_f", "As first reported"),
+                        ("after_f", "Corrected"), ("verdict_f", "Verdict")]),
+        "<p class=\"note\">Cells read SOLD triggered / SOLD vs UNSOLD triggered / UNSOLD, then lift [95%% CI] and Fisher p. No "
+        "sample was redrawn and no definition changed. The sale frame missed %s filed under another office; "
+        "CRM_HANDOFF.md lists them.</p></div>" % plural(O["gap"], "scope-eligible sale")])
+
+
 def report_html(d):
     s, r = d["stats"].copy(), d["repl"].copy()
     P = s[s.tier == "primary"]
@@ -635,6 +997,15 @@ def report_html(d):
     live["dates_f"] = live["first_filing"].astype(str) + " / " + live["last_filing"].astype(str)
     runs["dur_f"] = runs["duration_ms"].map(lambda v: "%.1f s" % (v / 1000))
     used = d["ledger"]
+    sl = d["slice"]
+    cov_note = ""
+    if sl.get("slice_lo"):
+        cov_note = (" Coverage correction: %d held-out windows began up to %d days before the violation pulls (%s); the missing "
+                    "days (%s to %s) were added, and %s." % (
+                        sl["early"][0], sl["early"][3], sl["union_lo"], sl["slice_lo"], sl["slice_hi"],
+                        "no added filing falls inside a held-out window, so this correction changed none of these numbers"
+                        if sl["in_window"] == 0 and int(d["covfix"].changed.sum()) == 0 else
+                        "%d replicated triggers changed" % int(d["covfix"].changed.sum())))
     crm = d["crm"]
     hist = crm[crm.row_type == "historical_sale"]
     n_flag = int((hist.signal_A_fired == "yes").sum())
@@ -643,10 +1014,11 @@ def report_html(d):
         {"rows": "Historical sales, signal_A not fired", "n": len(hist) - n_flag, "what": "Comparison group; fill these too"},
         {"rows": "Live watchlist", "n": int((crm.row_type == "live_watchlist").sum()), "what": "Exploratory / Unvalidated; a forward log"},
     ])
-    crm_blurb = ("crm_handoff.csv lists every eligible sale (%d) plus the live-watchlist buildings, with public-record columns "
-                 "filled and CRM columns blank, so BKREA can load it into its own CRM and tools and separate sales it never saw, "
-                 "pitched and lost, or chose to pass on. Publicly credited to BKREA on bkrea.com: %d of %d." % (
-                     len(hist), int((hist.publicly_credited_to_bkrea == "yes").sum()), len(hist)))
+    crm_blurb = ("crm_handoff.csv lists every eligible sale in the frame (%d) plus the live-watchlist buildings, with public-record "
+                 "columns filled and CRM columns blank, so BKREA can load it into its own CRM and tools and separate sales it never "
+                 "saw, pitched and lost, or chose to pass on; CRM_HANDOFF.md lists %s filed under another ACRIS recording office "
+                 "that the frame missed. Publicly credited to BKREA on bkrea.com: %d of %d." % (
+                     len(hist), plural(len(d["ogap"]), "more sale"), int((hist.publicly_credited_to_bkrea == "yes").sum()), len(hist)))
     H = ['<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">',
          "<title>Origination calibration kill-test</title><style>%s</style></head><body><div class=\"viz-root\"><div class=\"wrap\">" % CSS,
          "<h1>Point-in-time origination calibration: kill-test report</h1>",
@@ -670,7 +1042,9 @@ def report_html(d):
          table_html(r, [("trigger", "Trigger"), ("sold_rate_f", "SOLD rate"), ("unsold_rate_f", "UNSOLD rate"), ("lift_f", "Lift [95% CI]"),
                         ("fisher_p_f", "Fisher p"), ("same_rule_verdict", "Same rule applied"), ("in_f", "In-sample lift"), ("dir_f", "Same direction")],
                     num=("sold_rate_f", "unsold_rate_f", "fisher_p_f")),
-         '<p class="note">Added after the primary verdicts with unchanged definitions; it cannot change a verdict.</p></div>',
+         '<p class="note">Added after the primary verdicts with unchanged definitions; it cannot change a verdict.%s</p></div>' % cov_note,
+         fu_html(d),
+         office_html(d),
          "<h2>Historical signal hits (strongest signal: Axis A)</h2><div class=\"card\">",
          table_html(spot, [("rank", "#"), ("address", "Address"), ("bbl", "BBL"), ("sale_date_t0", "Sale date"), ("price_f", "Price"),
                            ("seller_acris_grantor", "Seller (ACRIS grantor)"), ("buyer_acris_grantee", "Buyer (ACRIS grantee)"),

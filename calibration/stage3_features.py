@@ -108,6 +108,35 @@ def load_mn_violations(con, c, lo, hi):
     return ecb, dob, hpd
 
 
+def extend_mn_violations(con, c, need_lo):
+    """Cover windows that start before the main Manhattan pulls (pull_params.union_lo, set by the primary sample).
+    Pulls only the missing slice [need_lo, union_lo - 1 day] for the same three datasets and appends it to the
+    viol_* tables; the main pulls are not re-run, so their URLs and rows stay byte-identical. Filings dated before
+    union_lo can never fall in a primary-sample window, so primary features are unaffected. Idempotent."""
+    pp = dict(con.execute("SELECT k, v FROM pull_params").fetchall())
+    union_lo = date.fromisoformat(pp["union_lo"])
+    if need_lo >= union_lo:
+        return None
+    lo, hi = need_lo, union_lo - timedelta(days=1)
+    ecb, w1 = A.ecb_mn(c, lo.strftime("%Y%m%d"), hi.strftime("%Y%m%d"), stage="viol_ecb_mn_slice")
+    dob, w2 = A.dob_haz_mn(c, lo.strftime("%Y%m%d"), hi.strftime("%Y%m%d"), stage="viol_dob_haz_mn_slice")
+    hpd, w3 = A.hpd_c_mn(c, lo.isoformat() + "T00:00:00", hi.isoformat() + "T23:59:59", stage="viol_hpd_c_mn_slice")
+    ecb, dob, hpd = normalize_ecb(ecb), normalize_dob(dob), normalize_hpd(hpd)
+    ecb["_sid"] = ecb["ecb_violation_number"]
+    dob["_sid"] = dob["isn_dob_bis_viol"]
+    hpd["_sid"] = "bldg" + hpd["buildingid"].astype(str) + "@" + hpd["novissueddate"].astype(str).str[:10]
+    for name, df in [("viol_ecb_mn", ecb), ("viol_dob_haz_mn", dob), ("viol_hpd_c_mn", hpd)]:
+        con.execute("DELETE FROM %s WHERE signal_date BETWEEN ? AND ?" % name, [lo, hi])
+        con.execute("INSERT INTO %s BY NAME SELECT * FROM df" % name)
+    extra = [("slice_lo", lo.isoformat()), ("slice_hi", hi.isoformat()), ("ecb_mn_slice_where", w1),
+             ("dob_haz_mn_slice_where", w2), ("hpd_c_mn_slice_where", w3)]
+    con.execute("DELETE FROM pull_params WHERE k IN (%s)" % ",".join("'%s'" % k for k, _ in extra))
+    for k, v in extra:
+        con.execute("INSERT INTO pull_params VALUES (?, ?)", [k, v])
+    return {"slice_lo": lo, "slice_hi": hi, "union_lo": union_lo, "n_ecb": len(ecb), "n_dob": len(dob),
+            "n_hpd_rows": len(hpd), "n_hpd_c": int(hpd["n"].sum()) if len(hpd) else 0}
+
+
 def axis_a_distress(con, c, run_id):
     with Stage(con, run_id, "axis_a_distress") as st:
         coh = cohort_frame(con)
@@ -213,29 +242,31 @@ def sibling_events(con, c, links, lo, hi):
     for name, df in [("viol_ecb_outer_siblings", e_o), ("viol_dob_haz_outer_siblings", d_o), ("viol_hpd_c_outer_siblings", h_o)]:
         con.execute("CREATE OR REPLACE TABLE %s AS SELECT * FROM df" % name)
 
-    # deeds: Manhattan from the recent-legals x master tables; outer boroughs by BBL batches + borough deed pull
-    m = con.execute("SELECT * FROM acris_master_mn WHERE doc_type='DEED' AND document_amt >= %d" % ARMS_LENGTH_MIN).df()
-    l = con.execute("SELECT document_id, bbl FROM acris_legals_mn_recent").df()
-    mn_deeds = m.merge(l, on="document_id")
-    mn_deeds = mn_deeds[mn_deeds.bbl.isin(set(sib.sib_bbl))]
-    od = pd.DataFrame(columns=["document_id", "bbl", "doc_type", "document_amt", "rec_date"])
+    # deeds: every recording office (acris_master_all) x the Manhattan legals since 2023 and, for siblings in other
+    # boroughs, their own legals since 2023 (pulled by BBL batches)
+    lgs = [con.execute("SELECT document_id, bbl FROM acris_legals_mn_recent").df()]
     if len(outer):
         lg = A.legals_by_bbls(c, list(outer.sib_bbl), "acris_legals_outer_siblings", since_docid="2023")
         lg["bbl"] = [bbl10(a, b, x) for a, b, x in zip(lg.borough, lg.block, lg.lot)]
-        boros = sorted(set(int(b[0]) for b in outer.sib_bbl))
-        mo, _w = A.master_deeds_outer(c, boros, lo.isoformat(), hi.isoformat())
-        mo["document_amt"] = pd.to_numeric(mo["document_amt"], errors="coerce")
-        mo["rec_date"] = mo["recorded_datetime"].map(ts_to_date)
-        mo = mo.drop_duplicates("document_id")
-        od = mo.merge(lg[["document_id", "bbl"]].drop_duplicates(), on="document_id")
         con.execute("CREATE OR REPLACE TABLE acris_legals_outer_siblings AS SELECT * FROM lg")
-        con.execute("CREATE OR REPLACE TABLE acris_master_outer_deeds AS SELECT * FROM mo")
-    mn_deeds["rec_date"] = pd.to_datetime(mn_deeds["rec_date"]).dt.date
-    deeds = pd.concat([mn_deeds[["document_id", "bbl", "doc_type", "document_amt", "rec_date"]],
-                       od[["document_id", "bbl", "doc_type", "document_amt", "rec_date"]]], ignore_index=True)
-    deeds = deeds[deeds.doc_type == "DEED"].drop_duplicates(["document_id", "bbl"])
+        lgs.append(lg[["document_id", "bbl"]])
+    deeds = sibling_deeds_all_offices(con, pd.concat(lgs, ignore_index=True), set(sib.sib_bbl))
     con.execute("CREATE OR REPLACE TABLE sibling_deeds AS SELECT * FROM deeds")
     return ecb_all, dob_all, hpd_all, deeds
+
+
+def sibling_deeds_all_offices(con, legals, sib_bbls):
+    """ACRIS DEEDs >= $1M from every recording office conveying the given sibling lots. first_report marks the deeds the
+    first run could see: office 1 for Manhattan lots, offices 2-5 for lots in other boroughs (that run joined Manhattan
+    legals to the office-1 table only and other-borough legals to an office 2-5 pull only)."""
+    m = con.execute("SELECT document_id, doc_type, document_amt, rec_date, recorded_office FROM acris_master_all "
+                    "WHERE doc_type='DEED' AND document_amt >= %d" % ARMS_LENGTH_MIN).df()
+    m["rec_date"] = pd.to_datetime(m["rec_date"]).dt.date
+    lg = legals[legals.bbl.isin(sib_bbls)][["document_id", "bbl"]].drop_duplicates()
+    deeds = m.merge(lg, on="document_id")
+    deeds["first_report"] = (deeds.bbl.str[0] == "1") == (deeds.recorded_office == "1")
+    cols = ["document_id", "bbl", "doc_type", "document_amt", "rec_date", "recorded_office", "first_report"]
+    return deeds[cols].drop_duplicates(["document_id", "bbl"]).sort_values(["bbl", "rec_date", "document_id"]).reset_index(drop=True)
 
 
 def b1_features(subjects, links, ecb_all, dob_all, hpd_all, deeds):
@@ -287,6 +318,29 @@ def b1_features(subjects, links, ecb_all, dob_all, hpd_all, deeds):
     return out, evid, pairs
 
 
+OFFICE1_COLS = ["bbl", "cohort", "b1_linkage_valid", "sibling_deed_win", "signal_B1", "signal_B", "signal_A_and_B", "hold_years",
+                "last_deed_date", "mtge_age_years", "last_financing_date", "refi_wall", "refi_wall_mtge_only", "long_hold",
+                "signal_B2", "signal_A_and_B2"]
+
+
+def master_history(con, table):
+    """Deeds and financing events (>= $1M) from acris_master_all (every recording office) or acris_master_mn (office 1)."""
+    m = con.execute("SELECT document_id, doc_type, doc_date, rec_date, document_amt, percent_trans FROM %s" % table).df()
+    m["rec_date"] = pd.to_datetime(m["rec_date"]).dt.date
+    return m
+
+
+def assemble_features(fa, b2, link, b1):
+    f = fa.merge(b2, on="bbl", how="left").merge(link, on="bbl", how="left").merge(b1, on="bbl", how="left")
+    f["b1_linkage_valid"] = f["b1_linkage_valid"].fillna(False).astype(bool)
+    for col in ["sibling_distress_win", "sibling_deed_win", "signal_B1"]:
+        f[col] = f[col].where(f["b1_linkage_valid"], None)
+    f["signal_B"] = [None if not v else bool(b1_ or b2_) for v, b1_, b2_ in zip(f.b1_linkage_valid, f.signal_B1, f.signal_B2)]
+    f["signal_A_and_B"] = [None if not v else bool(a and b) for v, a, b in zip(f.b1_linkage_valid, f.signal_A, f.signal_B)]
+    f["signal_A_and_B2"] = f["signal_A"] & f["signal_B2"]
+    return f
+
+
 def axis_b_sponsor_capital(con, c, run_id):
     with Stage(con, run_id, "axis_b_sponsor_capital") as st:
         coh = cohort_frame(con)
@@ -298,22 +352,19 @@ def axis_b_sponsor_capital(con, c, run_id):
         ecb_all, dob_all, hpd_all, deeds = sibling_events(con, c, links[links.bbl.isin(set(valid.bbl))], lo, hi_hist)
         b1, ev1, pairs = b1_features(valid, links, ecb_all, dob_all, hpd_all, deeds)
         con.execute("CREATE OR REPLACE TABLE sibling_pairs AS SELECT * FROM pairs")
-        # ---- B2 ----
+        # ---- B2: every recording office ----
         lg = con.execute("SELECT document_id, bbl FROM cohort_legals_full").df().drop_duplicates()
-        m = con.execute("SELECT * FROM acris_master_mn").df()
-        m["rec_date"] = pd.to_datetime(m["rec_date"]).dt.date
-        hist = lg.merge(m, on="document_id")
+        hist = lg.merge(master_history(con, "acris_master_all"), on="document_id")
         obs = {r.bbl: r.t0 - timedelta(days=WIN_NEAR) for r in coh.itertuples()}
         b2, ev2 = capital_features(hist, obs)
         fa = con.execute("SELECT * FROM features_axis_a").df()
-        f = fa.merge(b2, on="bbl", how="left").merge(link, on="bbl", how="left").merge(b1, on="bbl", how="left")
-        f["b1_linkage_valid"] = f["b1_linkage_valid"].fillna(False).astype(bool)
-        for col in ["sibling_distress_win", "sibling_deed_win", "signal_B1"]:
-            f[col] = f[col].where(f["b1_linkage_valid"], None)
-        f["signal_B"] = [None if not v else bool(b1_ or b2_) for v, b1_, b2_ in zip(f.b1_linkage_valid, f.signal_B1, f.signal_B2)]
-        f["signal_A_and_B"] = [None if not v else bool(a and b) for v, a, b in zip(f.b1_linkage_valid, f.signal_A, f.signal_B)]
-        f["signal_A_and_B2"] = f["signal_A"] & f["signal_B2"]
+        f = assemble_features(fa, b2, link, b1)
         con.execute("CREATE OR REPLACE TABLE features AS SELECT * FROM f")
+        # ---- the same features as first reported (office 1 only; outer siblings offices 2-5), for recording_office_fix ----
+        b1_0, _e, _p = b1_features(valid, links, ecb_all, dob_all, hpd_all, deeds[deeds.first_report])
+        b2_0, _e = capital_features(lg.merge(master_history(con, "acris_master_mn"), on="document_id"), obs)
+        f0 = assemble_features(fa, b2_0, link, b1_0)
+        con.execute("CREATE OR REPLACE TABLE features_office1 AS SELECT %s FROM f0" % ", ".join(OFFICE1_COLS))
         # evidence rows
         evs = []
         for x in ev1:

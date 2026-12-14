@@ -4,14 +4,18 @@ Manhattan multifamily and mixed-use (building classes C, D, S) | sales recorded 
 
 ## Verdict up front
 
-**No axis passes the pre-registered kill-test (lift of at least 2.5x with p < 0.05 and 10 or more triggered buildings).** Building distress is the only primary signal with a positive association, and it is modest: 1.58x in the primary sample (p = 0.0610, WEAK / MIXED) and 1.35x on 437 held-out sales the analysis had never seen (p = 0.0241). Sponsor spillover and capital pressure fail as specified. The one sub-signal worth carrying forward is the 4-10 year financing vintage ("refinancing wall"): 1.83x in-sample and 1.40x held out (p = 0.0002), still well below the 2.5x bar. In plain terms, on sales the analysis had not seen, a flagged building was about 1.35-1.40 times as likely to sell as the average building, not 2.5 times. These signals can help order a call list; they do not by themselves find deals.
+**No axis passes the pre-registered kill-test (lift of at least 2.5x with p < 0.05 and 10 or more triggered buildings).** Building distress is the only primary signal with a positive association, and it is modest: 1.58x in the primary sample (p = 0.0610, WEAK / MIXED) and 1.35x on 437 held-out sales the analysis had never seen (p = 0.0241). Sponsor spillover and capital pressure fail as specified. The one sub-signal worth carrying forward is the 4-10 year financing vintage ("refinancing wall"): 1.84x in-sample and 1.38x held out (p = 0.0002), still well below the 2.5x bar. In plain terms, on sales the analysis had not seen, a flagged building was about 1.35-1.38 times as likely to sell as the average building, not 2.5 times. These signals can help order a call list; they do not by themselves find deals.
 
 | Axis | Verdict | Lift (SOLD rate / UNSOLD rate) | Fisher p | Why |
 |---|---|---|---|---|
 | Axis A: Building Distress | **WEAK / MIXED** | 1.58x | 0.0610 | Positive but CI touches 1.0 in-sample; 1.35x (p = 0.0241) held out |
 | Axis B1: Sponsor Cross-Portfolio Spillover | **FAIL (KILL)** | 0.48x | 0.0104 | Negative; testable on only 38 SOLD buildings, and biased by HPD keeping only current registrations (see caveats) |
-| Axis B2: ACRIS Mortgage/Hold Pressure | **FAIL (KILL)** | 0.95x | 0.3139 | Long-hold half fires for 71.4% of buildings and points the wrong way; refinancing-wall half is positive (exploratory) |
+| Axis B2: ACRIS Mortgage/Hold Pressure | **FAIL (KILL)** | 0.93x | 0.1664 | Long-hold half fires for 68.6% of buildings and points the wrong way; refinancing-wall half is positive (exploratory) |
 | A + B Combined | **FAIL (KILL)** | 1.01x | 1.0000 | Inherits B1's bias and B2's breadth |
+
+**Post-hoc follow-up (does a sponsor's recent sale of another building make this one *less* likely to sell?):** pre-registered before the data that decides it was pulled and run on held-out sales only, it is **NOT SUPPORTED**: 1.29x (p = 0.4865), the opposite direction and not significant, on the 97 of 437 held-out sales that could be linked to a sponsor. It does not change the B1 verdict. Details below the held-out replication.
+
+**Data correction (2026-12-14), made after the first run:** ACRIS files some Manhattan deeds and mortgages under another borough's recording office, and the first run read Manhattan's office only. With every office included, no control turns out to have sold, no sale date moves and no primary verdict changes. One other verdict changes: the held-out row "A AND B2 on all buildings" moves from 1.52x (WEAK / MIXED) to 1.48x (FAIL (KILL)). Every number in this brief includes the correction; before-and-after values are in *Correction: documents filed under other ACRIS recording offices*, below the follow-up.
 
 ## Calibration results (pre-registered primary tests, then exploratory components)
 
@@ -21,17 +25,17 @@ Primary sample: 150 SOLD vs 200 matched UNSOLD. "linked" = buildings whose HPD r
 |---|---|---|---|---|---|---|---|---|---|
 | Axis A: Building Distress | all 150 / 200 | 21.3% (32/150) | 13.5% (27/200) | 1.58x [0.99, 2.52] | 1.74 [0.99, 3.05] | 0.0610 | 0.1830 | 3.12% | **WEAK / MIXED** |
 | Axis B1: Sponsor Cross-Portfolio Spillover | linked 38 / 184 | 21.1% (8/38) | 44.0% (81/184) | 0.48x [0.25, 0.90] | 0.34 [0.15, 0.78] | 0.0104 | 0.0415 | 0.97% | **FAIL (KILL)** |
-| Axis B2: ACRIS Mortgage/Hold Pressure | all 150 / 200 | 80.7% (121/150) | 85.0% (170/200) | 0.95x [0.86, 1.05] | 0.74 [0.42, 1.29] | 0.3139 | 0.6277 | 1.90% | **FAIL (KILL)** |
+| Axis B2: ACRIS Mortgage/Hold Pressure | all 150 / 200 | 78.0% (117/150) | 84.0% (168/200) | 0.93x [0.84, 1.03] | 0.68 [0.39, 1.16] | 0.1664 | 0.3329 | 1.86% | **FAIL (KILL)** |
 | A + B Combined (B = B1 OR B2) | linked 38 / 184 | 13.2% (5/38) | 13.0% (24/184) | 1.01x [0.41, 2.48] | 1.01 [0.36, 2.84] | 1.0000 | 1.0000 | 2.02% | **FAIL (KILL)** |
 | A component: ECB Class-1 / Stop Work >= 1 | all 150 / 200 | 4.0% (6/150) | 4.0% (8/200) | 1.00x [0.35, 2.82] | 1.00 [0.34, 2.95] | 1.0000 | n/a | 2.00% | **exploratory (no verdict)** |
 | A component: ECB + DOB-hazard + HPD-C >= 3 | all 150 / 200 | 19.3% (29/150) | 11.5% (23/200) | 1.68x [1.01, 2.78] | 1.84 [1.02, 3.34] | 0.0485 | n/a | 3.32% | **exploratory (no verdict)** |
 | A component: HPD Class C >= 1 | all 150 / 200 | 24.0% (36/150) | 18.5% (37/200) | 1.30x [0.86, 1.95] | 1.39 [0.83, 2.33] | 0.2325 | n/a | 2.58% | **exploratory (no verdict)** |
 | B1 component: sibling distress | linked 38 / 184 | 21.1% (8/38) | 42.9% (79/184) | 0.49x [0.26, 0.93] | 0.35 [0.15, 0.82] | 0.0168 | n/a | 0.99% | **exploratory (no verdict)** |
-| B1 component: sibling deed >= $1M | linked 38 / 184 | 7.9% (3/38) | 5.4% (10/184) | 1.45x [0.42, 5.03] | 1.49 [0.39, 5.70] | 0.4704 | n/a | 2.88% | **exploratory (no verdict)** |
-| B2 component: refinancing wall (4-10 yr financing vintage) | all 150 / 200 | 36.7% (55/150) | 20.0% (40/200) | 1.83x [1.29, 2.60] | 2.32 [1.43, 3.74] | 0.0007 | n/a | 3.61% | **exploratory (no verdict)** |
-| B2 variant: refinancing wall, MTGE-only (spec wording) | all 150 / 200 | 28.0% (42/150) | 15.5% (31/200) | 1.81x [1.20, 2.73] | 2.12 [1.26, 3.58] | 0.0052 | n/a | 3.56% | **exploratory (no verdict)** |
-| B2 component: long hold (no deed >= $1M in 15 yrs) | all 150 / 200 | 63.3% (95/150) | 77.5% (155/200) | 0.82x [0.71, 0.94] | 0.50 [0.31, 0.80] | 0.0042 | n/a | 1.64% | **exploratory (no verdict)** |
-| A AND B2 on all buildings | all 150 / 200 | 16.7% (25/150) | 8.0% (16/200) | 2.08x [1.15, 3.76] | 2.30 [1.18, 4.48] | 0.0179 | n/a | 4.08% | **exploratory (no verdict)** |
+| B1 component: sibling deed >= $1M | linked 38 / 184 | 7.9% (3/38) | 6.5% (12/184) | 1.21x [0.36, 4.08] | 1.23 [0.33, 4.58] | 0.7258 | n/a | 2.41% | **exploratory (no verdict)** |
+| B2 component: refinancing wall (4-10 yr financing vintage) | all 150 / 200 | 38.7% (58/150) | 21.0% (42/200) | 1.84x [1.32, 2.58] | 2.37 [1.48, 3.81] | 0.0003 | n/a | 3.62% | **exploratory (no verdict)** |
+| B2 variant: refinancing wall, MTGE-only (spec wording) | all 150 / 200 | 31.3% (47/150) | 18.0% (36/200) | 1.74x [1.19, 2.54] | 2.08 [1.26, 3.42] | 0.0050 | n/a | 3.43% | **exploratory (no verdict)** |
+| B2 component: long hold (no deed >= $1M in 15 yrs) | all 150 / 200 | 58.0% (87/150) | 76.5% (153/200) | 0.76x [0.65, 0.89] | 0.42 [0.27, 0.67] | 0.0003 | n/a | 1.52% | **exploratory (no verdict)** |
+| A AND B2 on all buildings | all 150 / 200 | 16.0% (24/150) | 8.0% (16/200) | 2.00x [1.10, 3.63] | 2.19 [1.12, 4.29] | 0.0266 | n/a | 3.92% | **exploratory (no verdict)** |
 
 Bayes adjustment for case-control sampling (base rate pi = 0.02 per year): `P(sale | trigger) = r1*pi / (r1*pi + r0*(1 - pi))`, with r1 = SOLD trigger rate and r0 = UNSOLD trigger rate. Example, Axis A: 0.2133 x 0.02 / (0.2133 x 0.02 + 0.1350 x 0.98) = 3.12%, versus 1.82% for an untriggered building.
 
@@ -44,20 +48,67 @@ The primary sample used 150 of the 587 eligible SOLD buildings. The other 437 we
 | Trigger | SOLD rate | UNSOLD rate | Lift [95% CI] | Fisher p | Same rule applied | In-sample lift | Same direction |
 |---|---|---|---|---|---|---|---|
 | Axis A: Building Distress | 22.4% (98/437) | 16.6% (97/583) | 1.35x [1.05, 1.73] | 0.0241 | FAIL (KILL) | 1.58x | yes |
-| Axis B2: ACRIS Mortgage/Hold Pressure | 81.5% (356/437) | 83.7% (488/583) | 0.97x [0.92, 1.03] | 0.3580 | FAIL (KILL) | 0.95x | yes |
+| Axis B2: ACRIS Mortgage/Hold Pressure | 79.9% (349/437) | 81.5% (475/583) | 0.98x [0.92, 1.04] | 0.5217 | FAIL (KILL) | 0.93x | yes |
 | A component: ECB Class-1 / Stop Work >= 1 | 7.8% (34/437) | 3.3% (19/583) | 2.39x [1.38, 4.13] | 0.0016 | WEAK / MIXED | 1.00x | no |
 | A component: ECB + DOB-hazard + HPD-C >= 3 | 20.8% (91/437) | 15.3% (89/583) | 1.36x [1.05, 1.78] | 0.0249 | FAIL (KILL) | 1.68x | yes |
 | A component: HPD Class C >= 1 | 27.7% (121/437) | 23.2% (135/583) | 1.20x [0.97, 1.48] | 0.1084 | FAIL (KILL) | 1.30x | yes |
-| B2 component: refinancing wall (4-10 yr financing vintage) | 38.0% (166/437) | 27.1% (158/583) | 1.40x [1.17, 1.68] | 0.0002 | FAIL (KILL) | 1.83x | yes |
-| B2 variant: refinancing wall, MTGE-only (spec wording) | 30.4% (133/437) | 23.2% (135/583) | 1.31x [1.07, 1.61] | 0.0097 | FAIL (KILL) | 1.81x | yes |
-| B2 component: long hold (no deed >= $1M in 15 yrs) | 65.0% (284/437) | 73.4% (428/583) | 0.89x [0.81, 0.96] | 0.0047 | FAIL (KILL) | 0.82x | yes |
-| A AND B2 on all buildings | 19.0% (83/437) | 12.5% (73/583) | 1.52x [1.14, 2.03] | 0.0049 | WEAK / MIXED | 2.08x | yes |
+| B2 component: refinancing wall (4-10 yr financing vintage) | 40.3% (176/437) | 29.2% (170/583) | 1.38x [1.16, 1.64] | 0.0002 | FAIL (KILL) | 1.84x | yes |
+| B2 variant: refinancing wall, MTGE-only (spec wording) | 32.7% (143/437) | 25.6% (149/583) | 1.28x [1.06, 1.55] | 0.0142 | FAIL (KILL) | 1.74x | yes |
+| B2 component: long hold (no deed >= $1M in 15 yrs) | 60.9% (266/437) | 69.5% (405/583) | 0.88x [0.80, 0.96] | 0.0051 | FAIL (KILL) | 0.76x | yes |
+| A AND B2 on all buildings | 18.8% (82/437) | 12.7% (74/583) | 1.48x [1.11, 1.97] | 0.0084 | FAIL (KILL) | 2.00x | yes |
 
-Effects shrink out of sample (the usual winner's-curse pattern): refinancing wall 1.83x -> 1.40x, Axis A 1.58x -> 1.35x. Long hold is negative in both samples: long-held buildings sell less, not more. ECB Class-1 / stop-work alone was flat in-sample (14 triggered) but 2.39x held out; treat that as a lead to test, not a finding.
+Effects shrink out of sample (the usual winner's-curse pattern): refinancing wall 1.84x -> 1.38x, Axis A 1.58x -> 1.35x. Long hold is negative in both samples: long-held buildings sell less, not more. ECB Class-1 / stop-work alone was flat in-sample (14 triggered) but 2.39x held out; treat that as a lead to test, not a finding.
+
+**Coverage correction (2026-12-14).** 27 of the 1,020 held-out windows (11 sales, 16 controls) began up to 35 days before the Manhattan violation pulls, which started at the primary sample's earliest window (2023-07-05). The missing days, 2023-05-31 to 2023-07-04, were pulled for the same three datasets (1,001 ECB, 22 DOB hazardous-type and 4,010 HPD Class C filings). None of them falls inside any held-out building's window, so this correction changed no replicated number and nothing in the CRM file.
+
+### Post-hoc follow-up: does a sibling sale predict *fewer* sales? (held-out only; pre-registered in Addendum A)
+
+**Labeled post-hoc; the Axis B1 verdict above (FAIL (KILL)) is unchanged.** B1 came out at 0.48x, below 1, which raised the reverse reading: a sponsor that recently sold another building has cash from that sale, so it may be *less* likely to sell this one. Because the idea came after the in-sample result, it was written into `PREREGISTRATION.md` (Addendum A, commit 7e99860) with a fixed decision rule before the data that decides it was pulled, and tested only on the 437 held-out sales and their 583 controls. In-sample, the sibling-deed part of B1 had already pointed the other way (1.21x, p = 0.7258); the 0.48x came from sibling violations, which this test leaves out.
+
+Trigger `sibling_sale_win`: a linked, non-quarantined sibling (same HPD head officer or managing agent at the same business address, any borough) had an ACRIS deed of $1M+ recorded inside the subject's window [T0-545d, T0-180d]. Decision rule, fixed in advance: SUPPORTED needs lift <= 0.40 and Fisher p < 0.05; lift < 1 with p < 0.05 but above 0.40 is DIRECTION CONFIRMED, WEAK; fewer than 10 linked held-out sales or fewer than 10 triggered buildings is NOT TESTABLE; anything else is NOT SUPPORTED. The sponsor-side version is tested the same way only if 10 or more buildings trigger; otherwise only its counts are reported.
+
+| Test (held-out, linked buildings) | SOLD rate | UNSOLD rate | Lift [95% CI] | Odds ratio [95% CI] | Fisher p | Pre-registered decision |
+|---|---|---|---|---|---|---|
+| Sibling sale in window (any linked sibling, deed >= $1M) | 7.2% (7/97) | 5.6% (30/535) | 1.29x [0.58, 2.85] | 1.31 [0.56, 3.07] | 0.4865 | **NOT SUPPORTED** |
+| Sibling sale in window, sponsor on the selling side | 1.0% (1/97) | 1.1% (6/535) | n/a | n/a | n/a | **COUNTS ONLY (fewer than 10 triggered)** |
+
+**Result: NOT SUPPORTED.** Buildings whose sponsor had a sibling sale in the window sold *more* often, not less (7.2% vs 5.6%), but the interval runs from 0.58 to 2.85 and p = 0.4865, so the data neither support the hypothesis nor establish the opposite. Being post-hoc and not significant, the 1.29x is not a signal to use either. Before the recording-office correction below, the same test gave 1.95x (p = 0.1453, NOT SUPPORTED); the correction found 18 more in-window sibling deeds (14 of them sponsor purchases), and the decision is the same.
+
+- **How many buildings could be linked:** 97 of the 437 held-out sales (22.2%). 396 are HPD-registered, but for most of them the registration already reflects the buyer. 535 of the 583 controls are registered and usable. 50 of the 97 linked sales and 334 of the 535 linked controls have at least one sibling (1,012 distinct sponsor keys, 97 of them quarantined for covering more than 50 buildings; 3,916 sibling lots, 907 outside Manhattan).
+- **What the sibling sales were:** 52 distinct deeds fell inside a window (70 subject-sibling-deed rows; 15 on a sibling outside Manhattan). Matching the ACRIS grantor and grantee names against the owner on the sibling's current HPD registration, the sponsor was the **buyer** on 38, the **seller** on 6, and 8 are unclear. Only 7 buildings (1 sale and 6 controls) had a sponsor-side sale in the window, below the 10 the rule needs, so that version is counts only.
+- **The HPD caveat, restated:** HPD keeps only each building's current registration. A sale can be linked only while the seller's registration is still on file, which left 340 of the 437 held-out sales out and makes the 97 that remain a non-random group. And a sibling the sponsor sold is usually re-registered by its buyer and drops out of the sponsor's cluster, so the sibling sales this test can see are mostly purchases (38 of 52 deeds) and the sponsor-side sales the idea is about are nearly invisible. Answering it properly needs dated registration snapshots or an owner map (Day 1 spec, item 5).
+- **Other limits:** 41 of the 69 subject-sibling pairs with an in-window deed are linked only through a shared managing agent, so a "sibling" is often another client of the same manager rather than the same owner (the same key rule as B1). Timing: the held-out sales' own HPD contacts and deed parties had been pulled for the CRM file before Addendum A was written, so the number of linkable sales was already visible; nothing that links a held-out building to its siblings (the controls' contacts, the citywide name search, sibling registrations, other-borough sibling legals, deed parties) had been pulled. The deed records come from the Stage 1 ACRIS table (office 1, pulled for the cohort build) and the other-office table added by the correction; neither says which buildings are siblings (see the note at the end of `PREREGISTRATION.md`).
+
+### Correction: documents filed under other ACRIS recording offices (2026-12-14)
+
+ACRIS's `recorded_borough` is the recording office a document was filed under, not the borough of the property. The first run read every Manhattan building's deeds and mortgages from office 1 only. Most documents citywide carry office 1, but some Manhattan ones carry office 2, 3 or 4: 86 of the 3,034 Manhattan deeds of $1M+ with 2023-2026 document IDs (2.8%). Going the other way, most deeds on sibling buildings outside Manhattan carry office 1, and the first run had looked those up under offices 2-5 only. One request pulled every deed and mortgage of $1M+ filed under another office, with the same filters as the Stage 1 pull (42,651 documents), and every step that reads ACRIS history now uses all offices. No sample was redrawn, and no definition, window or threshold changed.
+
+- **The samples hold.** Checked against every office, none of the 783 controls (primary and held-out) had an arm's-length sale between 2024-07-01 and 2026-12-01, and no eligible sale moves to an earlier sale date. 143 of the 1,370 sampled buildings have at least one deed or mortgage filed under another office; those records are what moved the numbers below.
+- **The sale frame missed 8 sales:** scope-eligible sales (C/D/S, $3M-$30M, recorded 2025-01-01 to 2026-10-31) filed under another office, against 587 in the frame (1.3% of the total). They are in neither sample nor in `crm_handoff.csv`; `CRM_HANDOFF.md` lists them so they can be added by hand.
+- **What changed underneath:** long hold switched off where an earlier deed turned up (primary: 8 sales, 2 controls; held-out: 18 sales, 23 controls), and the refinancing wall changed where a mortgage turned up (primary: on for 5 buildings; held-out: on for 24 buildings, off for 2). In the follow-up, 18 more in-window sibling deeds were found (15 on siblings outside Manhattan filed under office 1, 3 on Manhattan siblings filed under offices 3-4); the trigger switched on for 1 sale and 13 controls.
+- **Live list and CRM file:** 9 lots that fired on the live scan had in fact sold since 2024-07-01 under another office and are dropped (2,819 triggered lots remain; none scored high enough for the top 30, which is unchanged). In `crm_handoff.csv`, `refi_wall_4_10y` changed on 15 historical sales and 1 live row; `signal_A_fired` and every other signal column are unchanged.
+
+| Sample | Trigger | As first reported (SOLD vs UNSOLD triggered, lift [95% CI], p) | Corrected | Verdict |
+|---|---|---|---|---|
+| Primary | Axis B1: Sponsor Cross-Portfolio Spillover | 8/38 vs 81/184, 0.48x [0.25, 0.90], p 0.0104 | unchanged | FAIL (KILL) (unchanged) |
+| Primary | Axis B2: ACRIS Mortgage/Hold Pressure | 121/150 vs 170/200, 0.95x [0.86, 1.05], p 0.3139 | 117/150 vs 168/200, 0.93x [0.84, 1.03], p 0.1664 | FAIL (KILL) (unchanged) |
+| Primary | A + B Combined (B = B1 OR B2) | 5/38 vs 24/184, 1.01x [0.41, 2.48], p 1.0000 | unchanged | FAIL (KILL) (unchanged) |
+| Primary | B1 component: sibling deed >= $1M | 3/38 vs 10/184, 1.45x [0.42, 5.03], p 0.4704 | 3/38 vs 12/184, 1.21x [0.36, 4.08], p 0.7258 | exploratory (unchanged) |
+| Primary | B2 component: refinancing wall (4-10 yr financing vintage) | 55/150 vs 40/200, 1.83x [1.29, 2.60], p 0.0007 | 58/150 vs 42/200, 1.84x [1.32, 2.58], p 0.0003 | exploratory (unchanged) |
+| Primary | B2 variant: refinancing wall, MTGE-only (spec wording) | 42/150 vs 31/200, 1.81x [1.20, 2.73], p 0.0052 | 47/150 vs 36/200, 1.74x [1.19, 2.54], p 0.0050 | exploratory (unchanged) |
+| Primary | B2 component: long hold (no deed >= $1M in 15 yrs) | 95/150 vs 155/200, 0.82x [0.71, 0.94], p 0.0042 | 87/150 vs 153/200, 0.76x [0.65, 0.89], p 0.0003 | exploratory (unchanged) |
+| Primary | A AND B2 on all buildings | 25/150 vs 16/200, 2.08x [1.15, 3.76], p 0.0179 | 24/150 vs 16/200, 2.00x [1.10, 3.63], p 0.0266 | exploratory (unchanged) |
+| Held-out | Axis B2: ACRIS Mortgage/Hold Pressure | 356/437 vs 488/583, 0.97x [0.92, 1.03], p 0.3580 | 349/437 vs 475/583, 0.98x [0.92, 1.04], p 0.5217 | FAIL (KILL) (unchanged) |
+| Held-out | B2 component: refinancing wall (4-10 yr financing vintage) | 166/437 vs 158/583, 1.40x [1.17, 1.68], p 0.0002 | 176/437 vs 170/583, 1.38x [1.16, 1.64], p 0.0002 | FAIL (KILL) (unchanged) |
+| Held-out | B2 variant: refinancing wall, MTGE-only (spec wording) | 133/437 vs 135/583, 1.31x [1.07, 1.61], p 0.0097 | 143/437 vs 149/583, 1.28x [1.06, 1.55], p 0.0142 | FAIL (KILL) (unchanged) |
+| Held-out | B2 component: long hold (no deed >= $1M in 15 yrs) | 284/437 vs 428/583, 0.89x [0.81, 0.96], p 0.0047 | 266/437 vs 405/583, 0.88x [0.80, 0.96], p 0.0051 | FAIL (KILL) (unchanged) |
+| Held-out | A AND B2 on all buildings | 83/437 vs 73/583, 1.52x [1.14, 2.03], p 0.0049 | 82/437 vs 74/583, 1.48x [1.11, 1.97], p 0.0084 | **WEAK / MIXED -> FAIL (KILL)** |
+| Follow-up (held-out, linked) | Sibling sale in window (any linked sibling, deed >= $1M) | 6/97 vs 17/535, 1.95x [0.79, 4.81], p 0.1453 | 7/97 vs 30/535, 1.29x [0.58, 2.85], p 0.4865 | NOT SUPPORTED (unchanged) |
+| Follow-up (held-out, linked) | Sibling sale in window, sponsor on the selling side | 1/97 vs 4/535 | 1/97 vs 6/535 | counts only (unchanged) |
 
 ## Entity resolution and fee-manager audit
 
-- **Cohort build:** 6,798 Manhattan `DEED` documents of $3M-$30M -> 764 eligible C/D/K/O/S buildings after hygiene filters (funnel in `calibration.duckdb`, table `sold_hygiene_funnel`) -> 587 C/D/S -> 150 sampled with seed 42. Controls: 200 buildings matched on building class and ZIP (195 at that level), inside the SOLD size band (3,482-44,551 sq ft), with no arm's-length deed of $1M+ from 2024-07-01 to 2026-12-01, re-checked against each lot's full ACRIS history (0 failures).
+- **Cohort build:** 6,798 Manhattan `DEED` documents of $3M-$30M -> 764 eligible C/D/K/O/S buildings after hygiene filters (funnel in `calibration.duckdb`, table `sold_hygiene_funnel`) -> 587 C/D/S -> 150 sampled with seed 42. Controls: 200 buildings matched on building class and ZIP (195 at that level), inside the SOLD size band (3,482-44,551 sq ft), with no arm's-length deed of $1M+ from 2024-07-01 to 2026-12-01, re-checked against each lot's full ACRIS history under every recording office (0 failures).
 - **Section-5 scope fallback applied:** HPD registration covers only 13.0% of the eligible store (K) and office (O) buildings, so the primary cohort is C/D/S, where HPD registration is required (3+ residential units).
 - **HPD coverage:** 319 of 350 cohort buildings (91.1%) have an HPD registration.
 - **Point-in-time check on SOLD registrations:** HPD publishes only each building's current registration. Of 135 registered SOLD buildings, 76 now list the buyer as owner (owner name equals the ACRIS grantee) and 21 more were re-registered after the sale. Only 38 still show the seller, so Axis B1 is tested on those 38 plus 184 registered UNSOLD buildings. Using the buyer's portfolio would have leaked post-sale information.
@@ -92,7 +143,7 @@ The same check on all 587 eligible sales (in `crm_handoff.csv`) finds 1 publicly
 
 ## Top 10 live watchlist (December 2026) - Exploratory / Unvalidated
 
-**No primary trigger passed, so this list is not validated.** Per the pre-registered rule it ranks by the best non-failing trigger (Axis A) on filings dated 2025-12-14 to 2026-12-14, among Manhattan C/D/S buildings in the SOLD size band with no arm's-length deed since 2024-07-01. One filter was added after pre-registration: lots that PLUTO lists as government or tax-exempt owned (owner type C, M, O or X) are left out as non-brokerage targets. Expect a flagged building to sell at roughly 1.35-1.58x the base rate (held-out and in-sample lift), about 3.12% a year against the spec's assumed 2%. Full filing lists are in `live_watchlist.csv`; ranks 1-30 are in `crm_handoff.csv`.
+**No primary trigger passed, so this list is not validated.** Per the pre-registered rule it ranks by the best non-failing trigger (Axis A) on filings dated 2025-12-14 to 2026-12-14, among Manhattan C/D/S buildings in the SOLD size band with no arm's-length deed since 2024-07-01 under any ACRIS recording office. One filter was added after pre-registration: lots that PLUTO lists as government or tax-exempt owned (owner type C, M, O or X) are left out as non-brokerage targets. Expect a flagged building to sell at roughly 1.35-1.58x the base rate (held-out and in-sample lift), about 3.12% a year against the spec's assumed 2%. Full filing lists are in `live_watchlist.csv`; ranks 1-30 are in `crm_handoff.csv`.
 
 | # | BBL | Address | Owner (HPD / PLUTO) | HPD head officer / managing agent | Siblings | Filings in last 12 months | First / last filing | Notes |
 |---|---|---|---|---|---|---|---|---|
@@ -109,7 +160,7 @@ The same check on all 587 eligible sales (in `crm_handoff.csv`) finds 1 publicly
 
 ## Day 1 internal CRM calibration spec
 
-Public data can say whether a flagged building sold. Only a brokerage's own records can say what the brokerage knew. The handoff file `crm_handoff.csv` (dictionary: `CRM_HANDOFF.md`) is built so BKREA can do this with its own CRM and tools, without this repo: all 587 eligible sales (130 flagged by Axis A, 457 not) plus the 30 live-watchlist buildings, public-record columns filled, CRM columns blank. Nothing here is computed from the blank columns.
+Public data can say whether a flagged building sold. Only a brokerage's own records can say what the brokerage knew. The handoff file `crm_handoff.csv` (dictionary: `CRM_HANDOFF.md`) is built so BKREA can do this with its own CRM and tools, without this repo: all 587 eligible sales in the frame (130 flagged by Axis A, 457 not) plus the 30 live-watchlist buildings, public-record columns filled, CRM columns blank; `CRM_HANDOFF.md` lists 8 more sales filed under another ACRIS recording office that the frame missed. Nothing here is computed from the blank columns.
 
 1. **Join on BBL, not names.** Each row carries the 10-digit BBL; owner names (ACRIS grantor and grantee, HPD owner, head officer and managing agent) are a secondary, confirm-by-hand match.
 2. **Split every sale three ways; this is the core.** For each sale BKREA did not handle, record whether it (a) never saw the opportunity, (b) pitched and lost (and to whom), or (c) knew and chose to pass (and why). Public pages cannot separate these; the `outcome`, `lost_to` and `pass_reason` columns can. Fill the unflagged rows too: they are the comparison group.
@@ -119,14 +170,14 @@ Public data can say whether a flagged building sold. Only a brokerage's own reco
 
 ## Gaps, methodological caveats and sources
 
-- **Axis B1 is biased against itself.** Sellers that liquidated several buildings have fewer buildings left on file, and sold siblings are now registered to their buyers. Linked SOLD buildings average 5.0 siblings versus 11.3 for UNSOLD; among those with at least one sibling, B1 fired for 8 of 16 SOLD and 81 of 119 UNSOLD. A deed on a still-registered sibling is mostly the current registrant buying, not selling. Read the B1 FAIL as "not testable with current-only HPD data", not as proof that sponsor distress is irrelevant.
-- **Some triggers could never pass.** The maximum possible lift is 1 / UNSOLD rate: 2.27x for B1 and 1.18x for B2, both under 2.5x. Long hold fires for most buildings because ACRIS deeds of $1M+ are searched only back to 2009 (a building with none counts as long-held). Definitions came from the spec and were not changed after seeing results.
+- **Axis B1 is biased against itself.** Sellers that liquidated several buildings have fewer buildings left on file, and sold siblings are now registered to their buyers. Linked SOLD buildings average 5.0 siblings versus 11.3 for UNSOLD; among those with at least one sibling, B1 fired for 8 of 16 SOLD and 81 of 119 UNSOLD. A deed on a still-registered sibling is mostly the current registrant buying, not selling (on held-out data, 38 of 52 in-window sibling deeds). Read the B1 FAIL as "not testable with current-only HPD data", not as proof that sponsor distress is irrelevant.
+- **Some triggers could never pass.** The maximum possible lift is 1 / UNSOLD rate: 2.27x for B1 and 1.19x for B2, both under 2.5x. Long hold fires for most buildings because ACRIS deeds of $1M+ are searched only back to 2009 (a building with none counts as long-held). Definitions came from the spec and were not changed after seeing results.
 - **Case-control assumptions.** The 2% annual turnover base rate is the spec's assumption, not measured here. Odds ratios approximate relative risk because sales are rare. Four primary tests: Holm-adjusted p-values are shown; exploratory rows are labeled and were checked on held-out data.
 - **Sample notes.** All 150 SOLD T0s use the deed's document date (median 11 days before recording). SOLD includes a few non-brokered transfers that pass the deed filter (a referee's foreclosure deed, a transfer to Fannie Mae and an HDFC recapitalization appear among the top 20). PLUTO 26v3 attributes are current, so a SOLD building's class and owner type reflect the buyer; owner type X (exempt) appears on 4 SOLD and 10 UNSOLD buildings, type C on 1 UNSOLD.
 - **Held-out set is not fully independent.** 33 held-out buildings were conveyed on the same multi-lot deed as one of 22 primary-sample buildings (19 deeds), so the two samples share some transactions.
 - **Data currency.** ACRIS data are good through 2026-11-30, so deeds recorded after that are not in either cohort. Manhattan legals were mapped by document-ID range (IDs begin with their creation date); 5 of 49,175 Manhattan deeds recorded since July 2023 have pre-2023 IDs and could be missed there, which is why controls were re-checked against each lot's full history.
 - **No cushion on broker capture.** A bound on a firm's true miss rate among flagged sales (somewhere between zero and every sale not publicly credited) is only a theoretical idea. It cannot be computed until CRM records define its inputs, so no such number appears here. `CRM_HANDOFF.md` lists the columns that would make it a direct count.
-- **Budget.** 186 of the 300 allowed HTTP requests were used (ledger: `logs/http_ledger.tsv`, including 2 manual reachability checks). `python3 run_calibration.py replay` rebuilds everything from the cached responses with zero network calls. The 13 bkrea.com pages are third-party content and are not committed to the repo (their SHA-256 hashes are in `data/raw/index.tsv`); on a fresh clone, `python3 run_calibration.py live` fetches them once.
+- **Budget.** 224 of the 300 allowed HTTP requests were used (ledger: `logs/http_ledger.tsv`, including 2 manual reachability checks and 2 diagnostic counts of ACRIS documents by recording office; a few early responses that the corrected pipeline no longer reads stay cached as an audit trail, see `README.md`). `python3 run_calibration.py replay` rebuilds everything from the cached responses with zero network calls. The 13 bkrea.com pages are third-party content and are not committed to the repo (their SHA-256 hashes are in `data/raw/index.tsv`); on a fresh clone, `python3 run_calibration.py live` fetches them once.
 
 **Sources** (NYC Open Data, Socrata SODA API; Last-Modified header at pull time):
 
@@ -147,30 +198,36 @@ Public data can say whether a flagged building sold. Only a brokerage's own reco
 <!-- VERIFY_OUTPUT_START -->
 ```
 verify_calibration.py - calibration module gate (no timestamps; same database, same output)
-[PASS] 1.1 anti-lookahead: feature records dated after T0-180d: 0 of 7,313 feature_events rows (SOLD, UNSOLD, SOLD_HOLDOUT, UNSOLD_HOLDOUT) are dated after T0-180d; 0 rows carry a window other than [T0-545d, T0-180d]
-[PASS] 1.2 anti-lookahead: Axis A / B1 records inside the window: 0 of 6,102 Axis A and B1 evidence rows are dated before T0-545d
+[PASS] 1.1 anti-lookahead: feature records dated after T0-180d: 0 of 7,469 feature_events rows (SOLD, UNSOLD, SOLD_HOLDOUT, UNSOLD_HOLDOUT) are dated after T0-180d; 0 rows carry a window other than [T0-545d, T0-180d]
+[PASS] 1.2 anti-lookahead: Axis A / B1 / follow-up records inside the window: 0 of 6,175 Axis A, B1 and follow-up (B1F) evidence rows are dated before T0-545d
 [PASS] 1.3 anti-lookahead: Axis B2 history ends at T0-180d: 0 buildings with an observation date other than T0-180d or a deed / financing record after it
 [PASS] 1.4 anti-lookahead: CRM handoff signal dates: 0 of 587 historical rows have a window other than [sale-545d, sale-180d] or a signal / evidence date outside it
 [PASS] 1.5 pre-registered constants: window 545/180 d, base rate 0.02, mega-cluster > 50, refi 4-10 y, long hold 15 y, $1M deed floor (common.py) and kill-test thresholds 2.5 / 1.5 / 0.05 / 10 (stage4_stats.py) match PREREGISTRATION.md
 [PASS] 1.6 pre-registration committed before features and statistics: PREREGISTRATION.md first committed in 0655eea; that commit holds no feature or statistics code
+[PASS] 1.7 post-hoc follow-up registered before its code and its data: Addendum A first committed in 7e99860; that commit holds no follow-up code, the file has only been appended to since, all 33 follow-up requests in the ledger are timestamped after it, and the decision rule in stage7_followup.py (0.40 / 0.05 / 10) matches the addendum
 [PASS] 2.1 cohort integrity: 150 SOLD / 200 UNSOLD primary, 437 SOLD / 583 UNSOLD held-out: 0 overlapping BBLs (within or across samples), 0 duplicates, 0 R* (condo) classes, 0 over 250,000 sq ft, 0 outside scope C/D/S
 [PASS] 2.2 primary + held-out SOLD = the eligible pool: 587 eligible C/D/S sales = 150 primary + 437 held-out
 [PASS] 2.3 SOLD deeds meet the cohort definition: 0 of 587 SOLD deeds fail DEED / $3M-$30M / recorded 2025-01-01..2026-10-31 / percent_trans 100
-[PASS] 2.4 controls had no arm's-length sale: 0 DEEDs of $1M+ recorded 2024-07-01..2026-12-01 in the full ACRIS history of the 783 controls
+[PASS] 2.4 controls had no arm's-length sale: 0 DEEDs of $1M+ recorded 2024-07-01..2026-12-01 in the full ACRIS history (every recording office) of the 783 controls
+[PASS] 2.5 violation pulls cover every window: every primary and held-out window lies inside 2023-05-31..2026-04-25, the span of the Manhattan ECB / DOB / HPD-C pulls (main pull from 2023-07-05, plus the slice 2023-05-31..2023-07-04 for held-out windows that start earlier)
+[PASS] 2.6 every ACRIS recording office is read: acris_master_all = 401,849 office-1 + 42,651 other-office documents (offices 2/3/4), each once; the other-office pull repeats the office-1 filters and matches its cached response (42,756 rows); Axis B2 rebuilt from the full ACRIS history of all 1,370 primary and held-out buildings matches; no eligible sale's T0 moves; the 8 sales the frame missed (86 of 3,034 Manhattan deeds of $1M+ carry another office) rebuild exactly and are listed in CRM_HANDOFF.md
 [PASS] 3.1 minimum cohort sizes: SOLD 150 (>= 50), UNSOLD 200 (>= 75)
-[PASS] 3.2 every stage logged in calibration_runs: 1 run; status ok for acris_sold_cohort, pluto_control_cohort, hpd_entity_resolution, axis_a_distress, axis_b_sponsor_capital, calibration_stats, live_watchlist, holdout_replication, capture_spotcheck, crm_handoff
-[PASS] 3.3 HTTP budget: 186 of 300 requests used (logs/http_ledger.tsv)
+[PASS] 3.2 every stage logged in calibration_runs: 1 run; status ok for acris_sold_cohort, pluto_control_cohort, hpd_entity_resolution, axis_a_distress, axis_b_sponsor_capital, calibration_stats, live_watchlist, recording_offices, holdout_violation_coverage, holdout_replication, capture_spotcheck, crm_handoff, followup_sibling_sale, recording_office_fix
+[PASS] 3.3 HTTP budget: 224 of 300 requests used (logs/http_ledger.tsv)
 [PASS] 4.1 signal_A and B2 rebuilt from raw evidence: 0 mismatches when Axis A counts and signal_A are rebuilt from feature_events and B2 from financing age, over 350 primary and 1020 held-out buildings
 [PASS] 4.2 kill-test statistics recomputed: 13 triggers: 2x2 counts, lift + Katz CI, odds ratio + Woolf CI, Fisher p, Bayes P(sale), verdicts, Holm p and the Mantel-Haenszel OR all match calibration_stats to 1e-9 relative
 [PASS] 4.3 held-out replication recomputed: 9 triggers on 437 held-out SOLD / 583 controls match replication_stats to 1e-9 relative
 [PASS] 4.4 every reported statistic matches the brief and the HTML: 13 results rows, 9 replication rows, the verdict table, the Bayes worked example, the MH odds ratio and the 4 HTML scorecard tiles rebuilt from the recomputed values appear verbatim
-[PASS] 5.1 CRM handoff rows: crm_handoff.csv = table crm_handoff: 617 rows x 57 columns; 587 historical (every eligible sale, once) + 30 live; BBLs unique and 10-digit
+[PASS] 4.5 held-out coverage correction recomputed: 9 replicated triggers rebuilt with and without the filings dated before 2023-07-05: 0 held-out evidence rows come from the added days, 0 triggers changed; replication_coverage_fix and the brief agree
+[PASS] 4.6 post-hoc follow-up recomputed (held-out only): 632 linkage-valid held-out buildings (97 SOLD / 535 controls, none from the primary sample); every link uses a non-quarantined key; the deed list holds every ACRIS DEED >= $1M, under any recording office, on a linked sibling (245), and the 70 in-window sibling-deed rows are rebuilt from it and the links; 2x2 counts, statistics and the Addendum A decision (NOT SUPPORTED, lift 1.29x, p 0.4865) match followup_stats, and the table rows and the B1-unchanged line appear in the brief and the HTML
+[PASS] 4.7 recording-office correction recomputed (as first reported and corrected): the first run's view (office 1 for Manhattan lots, offices 2-5 elsewhere) is confirmed by its own cached pulls for the 20 in-window sibling-deed rows outside Manhattan; Axis B2 from office-1 history and the sibling-deed flags rebuilt both ways match; all 15 rows of recording_office_fix (counts, lift + CI, p, verdicts) and the 12 flag-change counts recompute, and no trigger outside the table changed; the primary and held-out 'as first reported' values equal the first committed results (bfcc56f); the rows, the verdict sentence (1 verdict change, 0 of them primary) and the follow-up's 1.95x -> 1.29x appear in the brief, the HTML and PREREGISTRATION.md
+[PASS] 5.1 CRM handoff rows: crm_handoff.csv = table crm_handoff: 617 rows x 57 columns; 587 historical (every eligible sale in the frame, once) + 30 live; BBLs unique and 10-digit
 [PASS] 5.2 CRM columns left blank: 11 fill-in columns present, 0 non-blank cells
 [PASS] 5.3 CRM signal columns match the features: 0 mismatches with features / holdout_features (signal_A, counts, refi wall, signal date present iff fired); 130 flagged and 457 unflagged sales; all 30 live rows fired
 [PASS] 5.4 public-credit column is yes / no only: all 13 bkrea.com pages read (HTTP 200) and the matcher finds the known 500 Columbus Ave deal; historical rows: 1 yes / 586 no (500 Columbus Avenue); agrees with the 20-row spot-check; blank on live rows
 [PASS] 5.5 framing: a non-match is never called a missed lead: in the brief, the dictionary and the HTML, the two banned labels for a non-match occur only in negated form
 [PASS] 5.6 data dictionary covers the file: all 57 columns are defined in CRM_HANDOFF.md and its row counts match the CSV
 [PASS] 6.1 root deliverables byte-identical: 10 root files match the SHA-256 baseline taken before any calibration code ran; git diff against 7979ae4 is empty for them, and no path outside calibration/ changed
-RESULT: ALL 24 CHECKS PASSED
+RESULT: ALL 30 CHECKS PASSED
 ```
 <!-- VERIFY_OUTPUT_END -->

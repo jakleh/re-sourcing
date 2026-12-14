@@ -4,17 +4,21 @@
 
 Independent of the pipeline code: the statistics, trigger definitions and report formatting are
 re-implemented here from PREREGISTRATION.md (nothing is imported from stage*.py or outputs_cal.py), then
-compared with calibration.duckdb and with the text of the deliverables. Output has no timestamps, so the
-same database always prints the same report.
+compared with calibration.duckdb, with the cached raw responses in data/raw, with the first committed results and
+with the text of the deliverables. Output has no timestamps, so the same database always prints the same report.
 """
 import csv
+import gzip
 import hashlib
+import html
+import io
 import json
 import math
 import os
 import re
 import subprocess
 import sys
+import urllib.parse
 from datetime import date, timedelta
 
 import duckdb
@@ -51,7 +55,21 @@ TRIGGERS = {
 PRIMARY = ["A", "B1", "B2", "A_AND_B"]
 REQUIRED_STAGES = ["acris_sold_cohort", "pluto_control_cohort", "hpd_entity_resolution", "axis_a_distress",
                    "axis_b_sponsor_capital", "calibration_stats", "live_watchlist"]
-EXTRA_STAGES = ["holdout_replication", "capture_spotcheck", "crm_handoff"]
+EXTRA_STAGES = ["recording_offices", "holdout_violation_coverage", "holdout_replication", "capture_spotcheck", "crm_handoff",
+                "followup_sibling_sale", "recording_office_fix"]
+# post-hoc follow-up (PREREGISTRATION.md Addendum A): its decision rule, and the ledger stages whose requests decide it
+# (acris_master_other_offices, the recording-office correction, also feeds its deed lookup)
+FU_SUPPORT_LIFT, FU_ALPHA, FU_MIN_N = 0.40, 0.05, 10
+FU_STAGES = ["hpd_contacts_holdout_controls", "hpd_contacts_sibling_search_holdout", "hpd_registrations_siblings_holdout",
+             "acris_legals_outer_siblings_holdout", "acris_master_outer_deeds_holdout", "acris_parties_sibling_deeds",
+             "hpd_contacts_sibling_owners", "acris_master_other_offices"]
+# cohort and Axis B2 definitions (PREREGISTRATION.md), re-implemented for the recording-office checks
+DEED_MIN, AMT_LO, AMT_HI = 1_000_000, 3_000_000, 30_000_000
+SOLD_LO, SOLD_HI, CTRL_LO, CTRL_HI = date(2025, 1, 1), date(2026, 10, 31), date(2024, 7, 1), date(2026, 12, 1)
+FIN_TYPES, HOLD_YEARS, REFI_LO, REFI_HI = ("MTGE", "M&CON", "AGMT"), 15, 4, 10
+# the recording-office correction table: its samples, labels and the columns it compares
+OFIX_LABEL = {"primary": "Primary", "held_out": "Held-out", "follow_up": "Follow-up (held-out, linked)"}
+FLIP_COLS = ["on_to_off_sold", "off_to_on_sold", "on_to_off_ctrl", "off_to_on_ctrl"]
 FILL_IN = ["crm_property_id", "crm_first_record_date", "date_first_aware", "owner_contacted", "first_owner_contact_date",
            "pitched", "pitch_date", "outcome", "lost_to", "pass_reason", "crm_notes"]
 
@@ -105,18 +123,113 @@ def verdict(s):
     return "WEAK / MIXED"
 
 
+def fu_verdict(s, n_valid_sold):
+    if n_valid_sold < FU_MIN_N or s["n_triggered"] < FU_MIN_N:
+        return "NOT TESTABLE"
+    if s["lift"] <= FU_SUPPORT_LIFT and s["fisher_p"] < FU_ALPHA:
+        return "SUPPORTED"
+    if s["lift"] < 1 and s["fisher_p"] < FU_ALPHA:
+        return "DIRECTION CONFIRMED, WEAK"
+    return "NOT SUPPORTED"
+
+
+def git(*args):
+    return subprocess.run(["git"] + list(args), cwd=ROOT, capture_output=True, text=True)
+
+
 def close(x, y):
     return abs(float(x) - float(y)) <= TOL * max(1.0, abs(float(y)))
 
 
 def D(x):
-    if x is None or (isinstance(x, float) and math.isnan(x)):
+    if x is None or x is pd.NaT or (isinstance(x, float) and math.isnan(x)):
         return None
     if isinstance(x, pd.Timestamp):
         return x.date()
     if isinstance(x, str):
         return date.fromisoformat(x[:10])
     return x
+
+
+def dates(s):
+    return [D(x) for x in s]
+
+
+def plural(n, word):
+    return "%d %s%s" % (n, word, "" if n == 1 else "s")
+
+
+def cached(stage):
+    """Every cached response of one ledger stage (data/raw/<stage>/): (request URL, rows) pairs."""
+    out = []
+    with open(os.path.join(HERE, "data", "raw", "index.tsv"), encoding="utf-8") as fh:
+        for line in fh:
+            p = line.rstrip("\n").split("\t")
+            if len(p) >= 4 and p[1].startswith(stage + "/"):
+                with gzip.open(os.path.join(HERE, "data", "raw", p[1]), "rt", encoding="utf-8") as g:
+                    out.append((p[3], json.load(g)))
+    return out
+
+
+def t0_of(doc_date, rec_date):
+    """T0 (PREREGISTRATION.md): the document date if it is not after recording and at most 365 days before it."""
+    if doc_date is not None and rec_date is not None and doc_date <= rec_date and (rec_date - doc_date).days <= 365:
+        return doc_date
+    return rec_date
+
+
+def b2_inputs(hist, obs):
+    """Axis B2 per building from its ACRIS history (bbl, doc_type, document_amt, rec_date) as of obs (bbl -> date)."""
+    by = dict(tuple(hist[hist.document_amt >= DEED_MIN].groupby("bbl")))
+    out = {}
+    for bbl, o in obs.items():
+        g = by.get(bbl)
+        g = g[g.rec_date <= o] if g is not None else hist.iloc[0:0]
+        deeds = sorted(g.rec_date[g.doc_type == "DEED"])
+        fin = sorted(g.rec_date[g.doc_type.isin(FIN_TYPES)])
+        mt = sorted(g.rec_date[g.doc_type == "MTGE"])
+        age, age_mt = [(o - x[-1]).days / 365.25 if x else None for x in (fin, mt)]
+        cut = o - timedelta(days=round(HOLD_YEARS * 365.25))
+        r = {"last_deed_date": deeds[-1] if deeds else None, "last_financing_date": fin[-1] if fin else None,
+             "refi_wall": age is not None and REFI_LO <= age <= REFI_HI,
+             "refi_wall_mtge_only": age_mt is not None and REFI_LO <= age_mt <= REFI_HI,
+             "long_hold": not any(x > cut for x in deeds)}
+        r["signal_B2"] = r["refi_wall"] or r["long_hold"]
+        out[bbl] = r
+    return out
+
+
+def b2_mismatches(f, rb):
+    """Cells where a features table disagrees with b2_inputs()."""
+    n = 0
+    for r in f.itertuples():
+        x = rb[r.bbl]
+        n += sum(D(getattr(r, k)) != x[k] for k in ("last_deed_date", "last_financing_date"))
+        n += sum(bool(getattr(r, k)) != x[k] for k in ("refi_wall", "refi_wall_mtge_only", "long_hold", "signal_B2"))
+    return n
+
+
+def counts(g, trig):
+    s_ = g.cohort.isin(["SOLD", "SOLD_HOLDOUT"])
+    return int((trig & s_).sum()), int((~trig & s_).sum()), int((trig & ~s_).sum()), int((~trig & ~s_).sum())
+
+
+def in_window(pairs, deeds):
+    """Subjects with a deed on one of their sibling lots inside the subject's window."""
+    j = pairs.merge(deeds.rename(columns={"bbl": "sib_bbl"})[["sib_bbl", "rec_date"]], on="sib_bbl")
+    return set(j.bbl[(j.rec_date >= j.win_lo) & (j.rec_date <= j.win_hi)])
+
+
+def ofix_side(r, tag):
+    base = "%d/%d vs %d/%d" % (r["a_" + tag], r["n_sold"], r["c_" + tag], r["n_unsold"])
+    if r.get("lift_" + tag) is None:
+        return base
+    return "%s, %sx [%s, %s], p %s" % (base, x2(r["lift_" + tag]), x2(r["lift_ci_lo_" + tag]), x2(r["lift_ci_hi_" + tag]),
+                                       p4(r["fisher_p_" + tag]))
+
+
+def ofix_verdict(v):
+    return "exploratory" if v.startswith("exploratory") else ("counts only" if v.startswith("COUNTS ONLY") else v)
 
 
 def main():
@@ -134,13 +247,13 @@ def main():
         ev[col] = pd.to_datetime(ev[col]).dt.date
     bad_win = int(((ev.win_hi != ev.t0 - timedelta(days=WIN_NEAR)) | (ev.win_lo != ev.t0 - timedelta(days=WIN_FAR))).sum())
     late = int((ev.signal_date > ev.win_hi).sum())
-    inwin = ev[ev.axis.isin(["A", "B1"])]
+    inwin = ev[ev.axis.isin(["A", "B1", "B1F"])]
     early = int((inwin.signal_date < inwin.win_lo).sum())
     check("1.1", "anti-lookahead: feature records dated after T0-180d", late == 0 and bad_win == 0,
           "%d of %s feature_events rows (SOLD, UNSOLD, SOLD_HOLDOUT, UNSOLD_HOLDOUT) are dated after T0-180d; %d rows carry a "
           "window other than [T0-545d, T0-180d]" % (late, "{:,}".format(len(ev)), bad_win))
-    check("1.2", "anti-lookahead: Axis A / B1 records inside the window", early == 0,
-          "%d of %s Axis A and B1 evidence rows are dated before T0-545d" % (early, "{:,}".format(len(inwin))))
+    check("1.2", "anti-lookahead: Axis A / B1 / follow-up records inside the window", early == 0,
+          "%d of %s Axis A, B1 and follow-up (B1F) evidence rows are dated before T0-545d" % (early, "{:,}".format(len(inwin))))
     nb = 0
     for t in ("features", "holdout_features"):
         f = con.execute("SELECT t0, obs_date, last_financing_date, last_deed_date FROM %s" % t).df()
@@ -196,6 +309,39 @@ def main():
     check("1.6", "pre-registration committed before features and statistics", bool(pre_commit) and not leak,
           "PREREGISTRATION.md first committed in %s; that commit holds no feature or statistics code" % pre_commit)
 
+    adds = git("log", "--reverse", "--format=%H", "-S## Addendum A", "--", "calibration/PREREGISTRATION.md").stdout.split()
+    add_c = adds[0] if adds else None
+    probs = []
+    if not add_c:
+        probs.append("no commit adds Addendum A")
+    else:
+        add_text = git("show", "%s:calibration/PREREGISTRATION.md" % add_c).stdout
+        if not prereg.startswith(add_text):
+            probs.append("PREREGISTRATION.md was edited above its end since the addendum commit")
+        if "calibration/stage7_followup.py" in git("ls-tree", "-r", "--name-only", add_c, "calibration/").stdout.split():
+            probs.append("follow-up code already in the addendum commit")
+        code_c = git("log", "--diff-filter=A", "--format=%H", "--", "calibration/stage7_followup.py").stdout.split()
+        if code_c and git("merge-base", "--is-ancestor", add_c, code_c[-1]).returncode != 0:
+            probs.append("follow-up code committed before the addendum")
+        add_ts = pd.Timestamp(git("show", "-s", "--format=%cI", add_c).stdout.strip())
+        led = pd.read_csv(os.path.join(HERE, "logs", "http_ledger.tsv"), sep="\t", dtype=str)
+        fu_led = led[led.stage.isin(FU_STAGES)]
+        n_before = int((pd.to_datetime(fu_led.ts_utc) <= add_ts).sum())
+        if fu_led.empty or n_before:
+            probs.append("%d of %d follow-up requests predate the addendum commit" % (n_before, len(fu_led)))
+        s7 = open(os.path.join(HERE, "stage7_followup.py")).read()
+        thr7 = re.search(r"SUPPORT_LIFT = ([\d.]+).*?ALPHA = ([\d.]+).*?MIN_N = (\d+)", s7, re.S)
+        if not thr7 or tuple(float(x) for x in thr7.groups()) != (FU_SUPPORT_LIFT, FU_ALPHA, float(FU_MIN_N)):
+            probs.append("stage7 thresholds differ from 0.40 / 0.05 / 10")
+        for ph in ("**SUPPORTED** (usable as a negative signal): lift <= 0.40", "Fisher p < 0.05",
+                   "fewer than 10 linkage-valid held-out SOLD buildings, or fewer than 10 triggered buildings"):
+            if ph not in add_text:
+                probs.append("addendum lacks: %s" % ph)
+    check("1.7", "post-hoc follow-up registered before its code and its data", not probs,
+          ("Addendum A first committed in %s; that commit holds no follow-up code, the file has only been appended to since, "
+           "all %d follow-up requests in the ledger are timestamped after it, and the decision rule in stage7_followup.py "
+           "(0.40 / 0.05 / 10) matches the addendum" % (add_c[:7], len(fu_led))) if not probs else "; ".join(probs))
+
     # ================================================================ 2. cohort integrity
     coh = con.execute("SELECT * FROM cohort").df()
     ho = con.execute("SELECT * FROM holdout_cohort").df()
@@ -216,8 +362,10 @@ def main():
     pool = pool[pool.prefix.isin(scope)]
     check("2.2", "primary + held-out SOLD = the eligible pool", set(pool.bbl) == (sold | hs) and not (sold & hs),
           "%d eligible C/D/S sales = %d primary + %d held-out" % (len(pool), len(sold), len(hs)))
-    m = con.execute("SELECT document_id, doc_type, rec_date, document_amt, percent_trans FROM acris_master_mn").df()
-    m["rec_date"] = pd.to_datetime(m["rec_date"]).dt.date
+    # every ACRIS recording office (recorded_borough is the office a document was filed in, not the lot's borough)
+    ma = con.execute("SELECT * FROM acris_master_all").df()
+    ma["rec_date"], ma["doc_date"] = dates(ma.rec_date), dates(ma.doc_date)
+    m = ma[["document_id", "doc_type", "rec_date", "document_amt", "percent_trans"]]
     sd = pool[["bbl", "document_id"]].merge(m, on="document_id", how="left")
     badd = sd[(sd.doc_type != "DEED") | (sd.document_amt < 3_000_000) | (sd.document_amt > 30_000_000)
               | (sd.rec_date < date(2025, 1, 1)) | (sd.rec_date > date(2026, 10, 31))
@@ -231,7 +379,110 @@ def main():
         nbad += int(((x.doc_type == "DEED") & (x.document_amt >= 1_000_000) & (x.rec_date >= date(2024, 7, 1))
                      & (x.rec_date <= date(2026, 12, 1))).sum())
     check("2.4", "controls had no arm's-length sale", nbad == 0,
-          "%d DEEDs of $1M+ recorded 2024-07-01..2026-12-01 in the full ACRIS history of the %d controls" % (nbad, len(uns) + len(hu)))
+          "%d DEEDs of $1M+ recorded 2024-07-01..2026-12-01 in the full ACRIS history (every recording office) of the %d controls"
+          % (nbad, len(uns) + len(hu)))
+
+    pp = dict(con.execute("SELECT k, v FROM pull_params").fetchall())
+    ulo, uhi = date.fromisoformat(pp["union_lo"]), date.fromisoformat(pp["union_hi"])
+    cov_lo = date.fromisoformat(pp["slice_lo"]) if "slice_lo" in pp else ulo
+    wins = pd.concat([con.execute("SELECT win_lo, win_hi FROM features").df(), con.execute("SELECT win_lo, win_hi FROM holdout_cohort").df()])
+    wlo, whi = min(D(x) for x in wins.win_lo), max(D(x) for x in wins.win_hi)
+    ok = wlo >= cov_lo and whi <= uhi
+    if "slice_lo" in pp:
+        shi = date.fromisoformat(pp["slice_hi"])
+        ok = ok and shi == ulo - timedelta(days=1) and all(
+            ("%s'" % a) in pp[k] and ("%s'" % b) in pp[k] for k, a, b in [
+                ("ecb_mn_slice_where", cov_lo.strftime("%Y%m%d"), shi.strftime("%Y%m%d")),
+                ("dob_haz_mn_slice_where", cov_lo.strftime("%Y%m%d"), shi.strftime("%Y%m%d")),
+                ("hpd_c_mn_slice_where", cov_lo.isoformat() + "T00:00:00", shi.isoformat() + "T23:59:59")])
+    check("2.5", "violation pulls cover every window", ok,
+          ("every primary and held-out window lies inside %s..%s, the span of the Manhattan ECB / DOB / HPD-C pulls "
+           "(main pull from %s%s)" % (wlo, whi, ulo, (", plus the slice %s..%s for held-out windows that start earlier" % (cov_lo, pp["slice_hi"]))
+                                       if "slice_lo" in pp else "")) if ok else
+          "windows span %s..%s but the pulls cover %s..%s, or the slice is not contiguous with the main pull" % (wlo, whi, cov_lo, uhi))
+
+    # 2.6 every ACRIS recording office is read (correction of 2026-12-14)
+    dp = dict(con.execute("SELECT k, v FROM design_params").fetchall())
+    aud = dict(con.execute("SELECT k, n FROM recording_office_audit").fetchall())
+    mo = con.execute("SELECT document_id, recorded_office FROM acris_master_other_offices").df()
+    n_mn = con.execute("SELECT count(*) FROM acris_master_mn").fetchone()[0]
+    probs = []
+    oth = ma[ma.recorded_office != "1"]
+    if (len(ma) != n_mn + len(mo) or ma.document_id.duplicated().any() or int((ma.recorded_office == "1").sum()) != n_mn
+            or set(mo.recorded_office) - {"2", "3", "4", "5"}
+            or set(zip(oth.document_id, oth.recorded_office)) != set(zip(mo.document_id, mo.recorded_office))):
+        probs.append("acris_master_all is not the office-1 table plus every other office, each document once")
+    want = dp["master_where"].replace("recorded_borough=1 AND", "(recorded_borough IS NULL OR recorded_borough!=1) AND", 1)
+    pages = cached("acris_master_other_offices")
+    qs = [urllib.parse.parse_qs(urllib.parse.urlsplit(u).query) for u, _ in pages]
+    raw = [x for _, rows in pages for x in rows]
+    pg = sorted((int(q.get("$offset", ["0"])[0]), int(q.get("$limit", ["0"])[0]), len(r)) for q, (_, r) in zip(qs, pages))
+    if (not dp["master_where"].startswith("recorded_borough=1 AND") or dp.get("master_other_offices_where") != want
+            or {q.get("$where", [""])[0] for q in qs} != {want} or not pg or pg[-1][2] >= pg[-1][1]):
+        probs.append("the other-office request does not repeat the office-1 filters, or its last page is full")
+    if (len(raw) != aud["other_office_rows_raw"] or len(mo) != aud["other_office_documents"]
+            or {x["document_id"] for x in raw} != set(mo.document_id)
+            or not set(zip(mo.document_id, mo.recorded_office)) <= {(x["document_id"], str(x.get("recorded_borough"))) for x in raw}):
+        probs.append("acris_master_other_offices differs from its cached response")
+    # Axis B2 rebuilt for every primary and held-out building from its full ACRIS history, every office
+    hist = {}
+    for k_, t in (("all", "acris_master_all"), ("office1", "acris_master_mn")):
+        x = con.execute("SELECT document_id, doc_type, document_amt, rec_date FROM %s WHERE document_amt >= %d" % (t, DEED_MIN)).df()
+        x["rec_date"] = dates(x.rec_date)
+        hist[k_] = x[x.rec_date.notna()]
+    lgP = con.execute("SELECT DISTINCT document_id, bbl FROM cohort_legals_full").df()
+    lgH = con.execute("SELECT DISTINCT document_id, bbl FROM holdout_legals_full").df()
+    fP, fH = con.execute("SELECT * FROM features").df(), con.execute("SELECT * FROM holdout_features").df()
+    obsP, obsH = dict(zip(fP.bbl, dates(fP.obs_date))), dict(zip(fH.bbl, dates(fH.obs_date)))
+    b2P, b2H = (b2_inputs(lg_.merge(hist["all"], on="document_id"), ob) for lg_, ob in ((lgP, obsP), (lgH, obsH)))
+    nb2 = b2_mismatches(fP, b2P) + b2_mismatches(fH, b2H)
+    if nb2:
+        probs.append("%d Axis B2 cells differ from the rebuild" % nb2)
+    # sale dates and the sale frame, with every office: whole-lot DEEDs of $3M-$30M recorded in the SOLD window
+    pool_all = con.execute("SELECT bbl, t0 FROM sold_eligible_pool").df()
+    t0p = dict(zip(pool_all.bbl, dates(pool_all.t0)))
+    q = ma[(ma.recorded_office != "1") & (ma.doc_type == "DEED") & (ma.document_amt >= AMT_LO) & (ma.document_amt <= AMT_HI)
+           & ma.rec_date.notna()]
+    q = q[(q.rec_date >= SOLD_LO) & (q.rec_date <= SOLD_HI) & ~(q.percent_trans.notna() & ~q.percent_trans.isin([0, 100]))]
+    lr = con.execute("SELECT DISTINCT document_id, bbl FROM acris_legals_mn_recent WHERE NOT (coalesce(air_rights, '') = 'Y' "
+                     "OR coalesce(subterranean_rights, '') = 'Y' OR coalesce(partial_lot, '') = 'P')").df()
+    qj = q.merge(lr, on="document_id")
+    qj["t0"] = [t0_of(a_, b_) for a_, b_ in zip(qj.doc_date, qj.rec_date)]
+    moved = sorted({b_ for b_, t_ in zip(qj.bbl, qj.t0) if b_ in t0p and t_ < t0p[b_]})
+    if moved or aud["eligible_sales_t0_moved"] != 0:
+        probs.append("an earlier deed under another office moves T0 for %s" % moved)
+    pl = con.execute("SELECT bbl, bldgclass, ownername, bldgarea FROM pluto_mn").df()
+    gq = qj[~qj.bbl.isin(set(t0p))].merge(pl, on="bbl")
+    cls, own = gq.bldgclass.fillna(""), gq.ownername.fillna("").str.upper().str.strip()
+    gq = gq[~(cls.str.startswith("R") | (own == "") | (own == "UNAVAILABLE OWNER") | own.str.contains("CONDO", regex=False)
+              | (pd.to_numeric(gq.bldgarea).fillna(0) > 250_000)) & cls.str[:1].isin(scope)]
+    gq = gq.sort_values(["bbl", "t0", "document_id"]).drop_duplicates("bbl")
+    gap = con.execute("SELECT * FROM sale_frame_office_gap").df()
+    if (set(zip(gq.bbl, gq.document_id, gq.recorded_office, gq.t0)) != set(zip(gap.bbl, gap.document_id, gap.recorded_office, dates(gap.t0)))
+            or len(gap) != aud["frame_gap_lots"] or aud["scope_pool_lots"] != len(pool)):
+        probs.append("sale_frame_office_gap differs from the rebuilt list")
+    crm_lines = crm_md.splitlines()
+    if not all(any(ln.startswith("| %s | " % r.bbl) and ln.endswith("| %s | %s |" % (r.document_id, r.recorded_office))
+                   for ln in crm_lines) for r in gap.itertuples()):
+        probs.append("CRM_HANDOFF.md does not list every frame-gap sale")
+    dm = ma[(ma.doc_type == "DEED") & (ma.document_amt >= DEED_MIN)].merge(
+        con.execute("SELECT DISTINCT document_id FROM acris_legals_mn_recent").df(), on="document_id")
+    n_dm, n_dmo = dm.document_id.nunique(), dm[dm.recorded_office != "1"].document_id.nunique()
+    if (n_dm, n_dmo) != (aud["mn_deeds_1m_docid_2023_2026"], aud["mn_deeds_1m_docid_2023_2026_other_office"]):
+        probs.append("audit counts")
+    for ph in ("%d of the %s Manhattan deeds of $1M+ with 2023-2026 document IDs (%s)" % (n_dmo, "{:,}".format(n_dm), pct(n_dmo / n_dm)),
+               "**The sale frame missed %s:**" % plural(len(gq), "sale"),
+               "against %d in the frame (%s of the total)" % (len(pool), pct(len(gq) / (len(gq) + len(pool))))):
+        if ph not in brief:
+            probs.append("brief lacks: " + ph)
+    check("2.6", "every ACRIS recording office is read", not probs,
+          ("acris_master_all = %s office-1 + %s other-office documents (offices %s), each once; the other-office pull repeats the "
+           "office-1 filters and matches its cached response (%s rows); Axis B2 rebuilt from the full ACRIS history of all %s "
+           "primary and held-out buildings matches; no eligible sale's T0 moves; the %s the frame missed (%s of %s Manhattan "
+           "deeds of $1M+ carry another office) rebuild exactly and are listed in CRM_HANDOFF.md" % (
+               "{:,}".format(n_mn), "{:,}".format(len(mo)), "/".join(sorted(set(mo.recorded_office))), "{:,}".format(len(raw)),
+               "{:,}".format(len(fP) + len(fH)), plural(len(gq), "sale"), n_dmo, "{:,}".format(n_dm)))
+          if not probs else "; ".join(probs)[:600])
 
     # ================================================================ 3. sizes, logging, budget
     check("3.1", "minimum cohort sizes", len(sold) >= 50 and len(uns) >= 75,
@@ -366,6 +617,342 @@ def main():
           "HTML scorecard tiles rebuilt from the recomputed values appear verbatim%s" % (
               len(TRIGGERS), len(rs), "" if not missing else "; missing: " + "; ".join(missing)[:400]))
 
+    # 4.5 coverage correction: replication as first reported = the same evidence with filings before union_lo dropped
+    fx = con.execute("SELECT * FROM replication_coverage_fix").df().set_index("trigger_id")
+    hf2 = con.execute("SELECT * FROM holdout_features").df()
+    hf2["cohort"] = np.where(hf2.cohort == "SOLD_HOLDOUT", "SOLD", "UNSOLD")
+    e0 = ev_a[ev_a.cohort.isin(["SOLD_HOLDOUT", "UNSOLD_HOLDOUT"]) & (ev_a.signal_date >= ulo)]
+    c0 = e0.groupby(["bbl", "component"])["n"].sum().unstack(fill_value=0)
+    t0f = hf2.drop(columns=["dob_ecb_count_win", "ecb_class1_swo_win", "dob_haz_viol_win", "hpd_class_c_win", "dob_hazardous_count_win",
+                            "severe_total_win"]).set_index("bbl").join(c0).fillna(
+        {k: 0 for k in ("dob_ecb_count_win", "ecb_class1_swo_win", "dob_haz_viol_win", "hpd_class_c_win")})
+    for k in ("dob_ecb_count_win", "ecb_class1_swo_win", "dob_haz_viol_win", "hpd_class_c_win"):
+        if k not in t0f.columns:
+            t0f[k] = 0
+    t0f["dob_hazardous_count_win"] = t0f.ecb_class1_swo_win + t0f.dob_haz_viol_win
+    t0f["severe_total_win"] = t0f.dob_ecb_count_win + t0f.dob_haz_viol_win + t0f.hpd_class_c_win
+    mism5 = []
+    for tid in rs.index:
+        trig = TRIGGERS[tid][1](t0f).astype(bool)
+        s_ = t0f.cohort == "SOLD"
+        r0 = stats2x2(int((trig & s_).sum()), int((~trig & s_).sum()), int((trig & ~s_).sum()), int((~trig & ~s_).sum()))
+        for k_db, k in (("a_before", "a_sold_trig"), ("c_before", "c_unsold_trig"), ("lift_before", "lift"), ("fisher_p_before", "fisher_p")):
+            if not close(r0[k], fx.loc[tid, k_db]):
+                mism5.append("%s.%s" % (tid, k_db))
+        for k_db, k in (("a_after", "a_sold_trig"), ("c_after", "c_unsold_trig"), ("lift_after", "lift"), ("fisher_p_after", "fisher_p")):
+            if not close(repl[tid][k], fx.loc[tid, k_db]):
+                mism5.append("%s.%s" % (tid, k_db))
+        if bool(fx.loc[tid, "changed"]) != ((r0["a_sold_trig"], r0["c_unsold_trig"]) != (repl[tid]["a_sold_trig"], repl[tid]["c_unsold_trig"])):
+            mism5.append("%s.changed" % tid)
+    n_in = int((ev_a.cohort.isin(["SOLD_HOLDOUT", "UNSOLD_HOLDOUT"]) & (ev_a.signal_date < ulo)).sum())
+    n_chg = int(fx.changed.sum())
+    phrase = ("None of them falls inside any held-out building's window, so this correction changed no replicated number and "
+              "nothing in the CRM file." if n_in == 0 and n_chg == 0 else
+              "%d of them fall inside a held-out window; %d replicated triggers changed" % (n_in, n_chg))
+    if "slice_lo" in pp and phrase not in brief:
+        mism5.append("brief sentence")
+    check("4.5", "held-out coverage correction recomputed", not mism5,
+          "%d replicated triggers rebuilt with and without the filings dated before %s: %d held-out evidence rows come from the "
+          "added days, %d triggers changed; %s" % (
+              len(rs), ulo, n_in, n_chg, "replication_coverage_fix and the brief agree" if not mism5 else "mismatches: " + ", ".join(mism5)))
+
+    # 4.6 post-hoc follow-up (Addendum A), rebuilt from its link, deed and evidence tables
+    fl = con.execute("SELECT * FROM followup_linkage").df()
+    fe = con.execute("SELECT * FROM followup_features").df()
+    fs = con.execute("SELECT * FROM followup_stats").df().set_index("trigger_id")
+    lk = con.execute("SELECT * FROM followup_sibling_links").df()
+    clu = con.execute("SELECT sponsor_key, is_mega FROM followup_sponsor_clusters").df()
+    alld = con.execute("SELECT * FROM followup_sibling_deeds_all").df()
+    sd2 = con.execute("SELECT * FROM followup_sibling_deeds").df()
+    mm = ma[["document_id", "doc_type", "document_amt", "rec_date", "recorded_office"]]
+    lgs = pd.concat([con.execute("SELECT document_id, bbl FROM %s" % t).df() for t in
+                     ("acris_legals_mn_recent", "acris_legals_outer_siblings", "acris_legals_outer_siblings_holdout")]).drop_duplicates()
+    probs = []
+    # the deed list: every DEED >= $1M, under any recording office, conveying a linked sibling lot
+    e2 = mm[(mm.doc_type == "DEED") & (mm.document_amt >= DEED_MIN)].merge(lgs[lgs.bbl.isin(set(lk.sib_bbl))], on="document_id")
+    if set(zip(e2.document_id, e2.bbl, e2.recorded_office)) != set(zip(alld.document_id.astype(str), alld.bbl, alld.recorded_office)):
+        probs.append("followup_sibling_deeds_all is not every DEED >= $1M (any office) on a linked sibling lot")
+    valid = fl[fl.b1_linkage_valid.astype(bool)]
+    if set(valid.bbl) != set(fe.bbl) or set(fe.cohort) - {"SOLD_HOLDOUT", "UNSOLD_HOLDOUT"} or set(fe.bbl) & set(coh.bbl):
+        probs.append("population")
+    if set(lk.via_key) & set(clu.loc[clu.is_mega.astype(bool), "sponsor_key"]) or not set(lk.via_key) <= set(clu.sponsor_key):
+        probs.append("a link runs through a quarantined or unknown key")
+    if (lk.sib_bbl == lk.bbl).any():
+        probs.append("self-link")
+    # every in-window deed on a linked sibling, rebuilt here
+    w = fe[["bbl", "win_lo", "win_hi"]].copy()
+    w["win_lo"], w["win_hi"] = w.win_lo.map(D), w.win_hi.map(D)
+    pr = lk[["bbl", "sib_bbl"]].drop_duplicates().merge(w, on="bbl")
+    alld["rec_date"] = alld.rec_date.map(D)
+    exp = pr.merge(alld.rename(columns={"bbl": "sib_bbl"}), on="sib_bbl")
+    exp = exp[(exp.rec_date >= exp.win_lo) & (exp.rec_date <= exp.win_hi)]
+    b1f = ev[ev.axis == "B1F"]
+    got = set(zip(b1f.bbl, b1f.via_sibling_bbl, b1f.source_id, b1f.signal_date))
+    want = set(zip(exp.bbl, exp.sib_bbl, exp.document_id.astype(str), exp.rec_date))
+    if got != want or len(b1f) != len(got):
+        probs.append("B1F evidence differs from the rebuilt set (%d vs %d)" % (len(got), len(want)))
+    j = b1f.merge(mm, left_on="source_id", right_on="document_id", how="left")
+    if j.document_id.isna().any() or (j.doc_type != "DEED").any() or (j.document_amt.astype(float) < 1_000_000).any() \
+            or (j.rec_date != j.signal_date).any():
+        probs.append("a B1F deed is not an ACRIS DEED >= $1M recorded on its signal date")
+    on_deed = set(zip(lgs.document_id.astype(str), lgs.bbl))
+    if not all((a, b) in on_deed for a, b in zip(b1f.source_id, b1f.via_sibling_bbl)):
+        probs.append("a B1F deed does not convey its sibling lot")
+    if set(zip(sd2.bbl, sd2.sib_bbl, sd2.document_id.astype(str))) != set(zip(b1f.bbl, b1f.via_sibling_bbl, b1f.source_id)):
+        probs.append("followup_sibling_deeds differs from the evidence rows")
+    flag = fe.bbl.isin(set(b1f.bbl))
+    sold_side = fe.bbl.isin(set(sd2.loc[sd2.side == "sponsor sold", "bbl"]))
+    if (flag != fe.sibling_sale_win.astype(bool)).any() or (sold_side != fe.sibling_sale_by_sponsor_win.astype(bool)).any():
+        probs.append("per-building flags")
+    if set(sd2.side) - {"sponsor sold", "sponsor bought", "unclear"}:
+        probs.append("side labels")
+    sold_m = fe.cohort == "SOLD_HOLDOUT"
+    n_vs = int(sold_m.sum())
+    fu_rows = {}
+    for tid, col in (("H_S", flag), ("H_S_sponsor_sold", sold_side)):
+        a_, b_, c_, d_ = int((col & sold_m).sum()), int((~col & sold_m).sum()), int((col & ~sold_m).sum()), int((~col & ~sold_m).sum())
+        db = fs.loc[tid]
+        if (a_, b_, c_, d_) != (int(db.a_sold_trig), int(db.b_sold_not), int(db.c_unsold_trig), int(db.d_unsold_not)):
+            probs.append("%s counts" % tid)
+            continue
+        head = "| %s | %s (%d/%d) | %s (%d/%d) |" % (db.trigger, pct(a_ / (a_ + b_)), a_, a_ + b_, pct(c_ / (c_ + d_)), c_, c_ + d_)
+        if tid == "H_S_sponsor_sold" and a_ + c_ < FU_MIN_N:
+            v = "COUNTS ONLY (fewer than %d triggered)" % FU_MIN_N
+            if db.verdict != v:
+                probs.append("%s verdict" % tid)
+            fu_rows[tid] = head + " n/a | n/a | n/a | **%s** |" % v
+            continue
+        r_ = stats2x2(a_, b_, c_, d_)
+        v = fu_verdict(r_, n_vs)
+        bad = [k for k, x in r_.items() if not close(x, db[k])]
+        if bad or v != db.verdict:
+            probs.append("%s stats %s" % (tid, bad + ([] if v == db.verdict else ["verdict"])))
+        fu_rows[tid] = head + " %sx [%s, %s] | %s [%s, %s] | %s | **%s** |" % (
+            x2(r_["lift"]), x2(r_["lift_ci_lo"]), x2(r_["lift_ci_hi"]), x2(r_["odds_ratio"]), x2(r_["or_ci_lo"]), x2(r_["or_ci_hi"]),
+            p4(r_["fisher_p"]), v)
+    hrow = fs.loc["H_S"]
+    fu_phr = list(fu_rows.values()) + [
+        "the Axis B1 verdict above (%s) is unchanged" % cs.loc["B1", "verdict"],
+        "it is **%s**: %sx (p = %s)" % (hrow.verdict, x2(hrow.lift), p4(hrow.fisher_p)),
+        "%d of the %d held-out sales" % (n_vs, int((fl.cohort == "SOLD_HOLDOUT").sum()))]
+    miss6 = [x for x in fu_phr if x not in brief]
+    if ('<span class="chip expl">%s</span> %sx, p %s' % (hrow.verdict, x2(hrow.lift), p4(hrow.fisher_p))) not in report:
+        miss6.append("html")
+    check("4.6", "post-hoc follow-up recomputed (held-out only)", not probs and not miss6,
+          ("%d linkage-valid held-out buildings (%d SOLD / %d controls, none from the primary sample); every link uses a "
+           "non-quarantined key; the deed list holds every ACRIS DEED >= $1M, under any recording office, on a linked sibling "
+           "(%d), and the %d in-window sibling-deed rows are rebuilt from it and the links; 2x2 counts, statistics and the "
+           "Addendum A decision (%s, lift %sx, p %s) match followup_stats, and the table rows and the B1-unchanged line appear "
+           "in the brief and the HTML" % (
+               len(fe), n_vs, len(fe) - n_vs, len(alld), len(b1f), hrow.verdict, x2(hrow.lift), p4(hrow.fisher_p)))
+          if not (probs or miss6) else "; ".join(probs + ["missing in brief/html: %s" % m for m in miss6])[:600])
+
+    # 4.7 recording-office correction: every affected number as first reported and as corrected, rebuilt here
+    ofx = con.execute("SELECT * FROM recording_office_fix").df()
+    ofl = con.execute("SELECT * FROM recording_office_flag_changes").df().set_index(["sample", "flag"])
+    sdd = con.execute("SELECT * FROM sibling_deeds").df()
+    sdd["rec_date"] = dates(sdd.rec_date)
+    sp = con.execute("SELECT bbl, sib_bbl, win_lo, win_hi FROM sibling_pairs").df()
+    sp["win_lo"], sp["win_hi"] = dates(sp.win_lo), dates(sp.win_hi)
+    probs = []
+    # (a) what the first run could see: Manhattan lots through office 1 only, lots elsewhere through offices 2-5 only
+    for name, t, lot in (("sibling_deeds", sdd, sdd.bbl), ("followup_sibling_deeds_all", alld, alld.bbl),
+                         ("followup_sibling_deeds", sd2, sd2.sib_bbl)):
+        if (t.first_report.astype(bool) != ((lot.str[0] == "1") == (t.recorded_office == "1"))).any():
+            probs.append("%s.first_report" % name)
+    l1 = pd.concat([con.execute("SELECT document_id, bbl FROM %s" % t).df()
+                    for t in ("acris_legals_mn_recent", "acris_legals_outer_siblings")]).drop_duplicates()
+    e1 = mm[(mm.doc_type == "DEED") & (mm.document_amt >= DEED_MIN)].merge(l1[l1.bbl.isin(set(sp.sib_bbl))], on="document_id")
+    if set(zip(e1.document_id, e1.bbl, e1.recorded_office)) != set(zip(sdd.document_id, sdd.bbl, sdd.recorded_office)):
+        probs.append("sibling_deeds is not every DEED >= $1M (any office) on a sibling lot")
+    # ... which the first run's own cached offices 2-5 pulls confirm for every in-window deed on a sibling outside Manhattan
+    jp = sp.merge(sdd.rename(columns={"bbl": "sib_bbl"}), on="sib_bbl")
+    jp = jp[(jp.rec_date >= jp.win_lo) & (jp.rec_date <= jp.win_hi)]
+    n_outer = 0
+    for t, stg in ((jp, "acris_master_outer_deeds"), (sd2, "acris_master_outer_deeds_holdout")):
+        seen = {x["document_id"] for _, rows in cached(stg) for x in rows}
+        o = t[t.sib_bbl.str[0] != "1"]
+        n_outer += len(o)
+        if not seen or (o.first_report.astype(bool) != o.document_id.astype(str).isin(seen)).any():
+            probs.append("first_report disagrees with the first run's %s pull" % stg)
+    # (b) building flags both ways: before = office-1 history and first-run sibling deeds, after = every office
+    lnk = fP.b1_linkage_valid.astype(bool)
+    hit1, hit0 = in_window(sp, sdd), in_window(sp, sdd[sdd.first_report.astype(bool)])
+    if (fP.loc[lnk, "sibling_deed_win"].astype(bool) != fP.loc[lnk, "bbl"].isin(hit1)).any():
+        probs.append("features.sibling_deed_win")
+    b2P0 = b2_inputs(lgP.merge(hist["office1"], on="document_id"), obsP)
+    b2H0 = b2_inputs(lgH.merge(hist["office1"], on="document_id"), obsH)
+    P1, P0, H1, H0 = fP.copy(), fP.copy(), fH.copy(), fH.copy()
+    P0["sibling_deed_win"] = [(b_ in hit0) if v else None for b_, v in zip(P0.bbl, lnk)]
+    for g, rb in ((P0, b2P0), (H0, b2H0)):
+        for k_ in ("refi_wall", "refi_wall_mtge_only", "long_hold"):
+            g[k_] = [rb[b_][k_] for b_ in g.bbl]
+    for g in (P0, P1):
+        g["signal_B1"] = [(bool(x) or bool(y)) if v else None for x, y, v in zip(g.sibling_distress_win, g.sibling_deed_win, lnk)]
+    for g in (P0, P1, H0, H1):
+        g["signal_B2"] = g.refi_wall.astype(bool) | g.long_hold.astype(bool)
+    o1 = con.execute("SELECT * FROM features_office1").df()
+    ho1 = con.execute("SELECT * FROM holdout_features_office1").df()
+    nb = b2_mismatches(o1, b2P0) + b2_mismatches(ho1, b2H0)
+    x1 = o1.set_index("bbl").loc[P0.bbl]
+    L_ = lnk.values
+    aP, b1_0, b2_0 = TRIGGERS["A"][1](P0).astype(bool).values, P0.signal_B1.astype(bool).values, P0.signal_B2.values
+    nb += int((x1.sibling_deed_win.values[L_].astype(bool) != P0.sibling_deed_win.values[L_].astype(bool)).sum())
+    nb += int((x1.signal_B1.values[L_].astype(bool) != b1_0[L_]).sum())
+    nb += int((x1.signal_B.values[L_].astype(bool) != (b1_0 | b2_0)[L_]).sum())
+    nb += int((x1.signal_A_and_B.values[L_].astype(bool) != (aP & (b1_0 | b2_0))[L_]).sum())
+    nb += int((x1.signal_A_and_B2.values.astype(bool) != (aP & b2_0)).sum())
+    hx = ho1.set_index("bbl").loc[H0.bbl]
+    nb += int((hx.signal_A_and_B2.values.astype(bool) != (TRIGGERS["A"][1](H0).astype(bool).values & H0.signal_B2.values)).sum())
+    F1, F0 = fe.copy(), fe.copy()
+    sold_rows = sd2[sd2.side == "sponsor sold"]
+    F1["sibling_sale_win"], F1["sibling_sale_by_sponsor_win"] = F1.bbl.isin(in_window(pr, alld)), F1.bbl.isin(set(sold_rows.bbl))
+    F0["sibling_sale_win"] = F0.bbl.isin(in_window(pr, alld[alld.first_report.astype(bool)]))
+    F0["sibling_sale_by_sponsor_win"] = F0.bbl.isin(set(sold_rows.bbl[sold_rows.first_report.astype(bool)]))
+    fx1 = con.execute("SELECT * FROM followup_features_office1").df().set_index("bbl").loc[F0.bbl]
+    for k_ in ("sibling_sale_win", "sibling_sale_by_sponsor_win"):
+        nb += int((fx1[k_].values.astype(bool) != F0[k_].values).sum())
+    if nb:
+        probs.append("%d cells of the *_office1 tables differ from the rebuild" % nb)
+    # (c) the 2x2 table both ways, for every row of recording_office_fix; any other trigger must be unchanged
+    rows7 = []
+
+    def add(sample, tid, label, g0, g1, kind):
+        r = {"sample": sample, "trigger_id": tid, "trigger": label}
+        for tag, g in (("before", g0), ("after", g1)):
+            col = {"H_S": "sibling_sale_win", "H_S_sponsor_sold": "sibling_sale_by_sponsor_win"}.get(tid)
+            trig = g[col].astype(bool) if col else TRIGGERS[tid][1](g).astype(bool)
+            a_, b_, c_, d_ = counts(g, trig)
+            r.update({"a_" + tag: a_, "c_" + tag: c_, "n_sold": a_ + b_, "n_unsold": c_ + d_})
+            if tid == "H_S_sponsor_sold" and a_ + c_ < FU_MIN_N:
+                r.update({"lift_" + tag: None, "verdict_" + tag: "COUNTS ONLY (fewer than %d triggered)" % FU_MIN_N})
+                continue
+            s = stats2x2(a_, b_, c_, d_)
+            r.update({"lift_" + tag: s["lift"], "lift_ci_lo_" + tag: s["lift_ci_lo"], "lift_ci_hi_" + tag: s["lift_ci_hi"],
+                      "fisher_p_" + tag: s["fisher_p"], "verdict_" + tag: verdict(s) if kind == "rule" else
+                      "exploratory (no verdict)" if kind == "secondary" else fu_verdict(s, n_vs)})
+        r["changed"] = (r["a_before"], r["c_before"]) != (r["a_after"], r["c_after"])
+        r["verdict_changed"] = r["verdict_before"] != r["verdict_after"]
+        return r
+
+    in_tbl = set(zip(ofx["sample"], ofx.trigger_id))
+    for sample, tids, g0, g1 in (("primary", list(TRIGGERS), P0, P1), ("held_out", list(rs.index), H0, H1),
+                                 ("follow_up", ["H_S", "H_S_sponsor_sold"], F0, F1)):
+        for tid in tids:
+            if sample == "follow_up":
+                r = add(sample, tid, fs.loc[tid, "trigger"], g0, g1, "followup")
+            else:
+                sel = lnk if (sample == "primary" and TRIGGERS[tid][0] == "P_link") else pd.Series(True, index=g0.index)
+                r = add(sample, tid, cs.loc[tid, "trigger"], g0[sel], g1[sel],
+                        "rule" if (sample == "held_out" or tid in PRIMARY) else "secondary")
+            if (sample, tid) in in_tbl:
+                rows7.append(r)
+            elif r["changed"]:
+                probs.append("%s %s changed but is not in recording_office_fix" % (sample, tid))
+    mine7 = pd.DataFrame(rows7).set_index(["sample", "trigger_id"])
+    tb = ofx.set_index(["sample", "trigger_id"])
+    if set(mine7.index) != set(tb.index):
+        probs.append("recording_office_fix rows")
+    mine7 = mine7.loc[[k for k in tb.index if k in mine7.index]]
+    for key, r in mine7.iterrows():
+        y = tb.loc[key]
+        for col in mine7.columns:
+            a_, b_ = r[col], y[col]
+            if col.startswith(("lift", "fisher")):
+                ok = (pd.isna(a_) and pd.isna(b_)) or (not pd.isna(a_) and not pd.isna(b_) and close(a_, b_))
+            elif col in ("changed", "verdict_changed"):
+                ok = bool(a_) == bool(b_)
+            elif col.startswith(("a_", "c_", "n_")):
+                ok = int(a_) == int(b_)
+            else:
+                ok = str(a_) == str(b_)
+            if not ok:
+                probs.append("%s %s.%s" % (key[0], key[1], col))
+    # (d) building-level flag changes behind those rows
+    def flips(g0, g1, col, mask):
+        b_, a_ = g0.loc[mask, col].astype(bool).values, g1.loc[mask, col].astype(bool).values
+        s_ = g1.loc[mask, "cohort"].isin(["SOLD", "SOLD_HOLDOUT"]).values
+        return (int((b_ & ~a_ & s_).sum()), int((~b_ & a_ & s_).sum()), int((b_ & ~a_ & ~s_).sum()), int((~b_ & a_ & ~s_).sum()))
+    exp_fl = {}
+    for sample, g0, g1, cols in (("primary", P0, P1, ["sibling_deed_win", "signal_B1", "refi_wall", "refi_wall_mtge_only", "long_hold", "signal_B2"]),
+                                 ("held_out", H0, H1, ["refi_wall", "refi_wall_mtge_only", "long_hold", "signal_B2"]),
+                                 ("follow_up", F0, F1, ["sibling_sale_win", "sibling_sale_by_sponsor_win"])):
+        for col in cols:
+            mask = L_ if col in ("sibling_deed_win", "signal_B1") else np.ones(len(g1), bool)
+            exp_fl[(sample, col)] = flips(g0, g1, col, mask)
+    if set(exp_fl) != set(ofl.index) or any(tuple(int(v) for v in ofl.loc[k, FLIP_COLS]) != v for k, v in exp_fl.items()):
+        probs.append("recording_office_flag_changes")
+    # (e) "as first reported" = the first committed results (primary: calibration_stats.csv; held-out: the brief's replication rows)
+    sc = git("log", "--diff-filter=A", "--format=%H", "--", "calibration/calibration_stats.csv").stdout.split()
+    bc = git("log", "--diff-filter=A", "--format=%H", "--", "calibration/CALIBRATION_BRIEF.md").stdout.split()
+    if not (sc and bc):
+        probs.append("no committed first results")
+    else:
+        st0 = pd.read_csv(io.StringIO(git("show", "%s:calibration/calibration_stats.csv" % sc[-1]).stdout)).set_index("trigger_id")
+        br0 = git("show", "%s:calibration/CALIBRATION_BRIEF.md" % bc[-1]).stdout
+        for (smp_, tid), r in mine7.iterrows():
+            if smp_ == "primary":
+                x = st0.loc[tid]
+                if ((int(x.a_sold_trig), int(x.c_unsold_trig), int(x.n_sold), int(x.n_unsold)) != (r.a_before, r.c_before, r.n_sold, r.n_unsold)
+                        or not close(r.lift_before, x.lift) or not close(r.fisher_p_before, x.fisher_p)
+                        or (tid in PRIMARY and x.verdict != r.verdict_before)):
+                    probs.append("primary %s as first reported differs from %s" % (tid, sc[-1][:7]))
+            elif smp_ == "held_out":
+                frag = "| %s | %s (%d/%d) | %s (%d/%d) | %sx [%s, %s] | %s | %s |" % (
+                    r.trigger, pct(r.a_before / r.n_sold), r.a_before, r.n_sold, pct(r.c_before / r.n_unsold), r.c_before, r.n_unsold,
+                    x2(r.lift_before), x2(r.lift_ci_lo_before), x2(r.lift_ci_hi_before), p4(r.fisher_p_before), r.verdict_before)
+                if frag not in br0:
+                    probs.append("held-out %s as first reported differs from %s" % (tid, bc[-1][:7]))
+    # (f) the deliverables quote these numbers
+    miss7, cells = [], []
+    for (smp_, tid), r in mine7.iterrows():
+        rd = {k: (None if not isinstance(v, str) and pd.isna(v) else v) for k, v in r.items()}
+        vb, va = ofix_verdict(rd["verdict_before"]), ofix_verdict(rd["verdict_after"])
+        sb, sa = ofix_side(rd, "before"), (ofix_side(rd, "after") if rd["changed"] else "unchanged")
+        cells += [sb, sa]
+        ln = "| %s | %s | %s | %s | %s |" % (OFIX_LABEL[smp_], rd["trigger"], sb, sa,
+                                           ("%s (unchanged)" % va) if vb == va else "**%s -> %s**" % (vb, va))
+        if ln not in brief:
+            miss7.append("brief row %s %s" % (smp_, tid))
+    vch = mine7[mine7.verdict_changed.astype(bool)]
+    prim = vch[(vch.index.get_level_values(0) == "primary") & ~vch.verdict_before.str.startswith("exploratory")]
+    ctrl_fail = con.execute("SELECT count(DISTINCT bbl) FROM (SELECT bbl FROM control_verification_failures UNION ALL "
+                            "SELECT bbl FROM control_verification_failures_offices)").fetchone()[0]
+    vtxt = ("no control turns out to have sold" if ctrl_fail == 0 else
+            "%d of the %s controls turn out to have sold" % (ctrl_fail, "{:,}".format(len(uns) + len(hu))))
+    vtxt += ", no sale date moves" if not moved else ", %d sale dates move" % len(moved)
+    vtxt += " and no primary verdict changes" if len(prim) == 0 else " and %d primary verdicts change" % len(prim)
+    vtxt += (", nor does any other verdict" if not len(vch) else ". %s: %s" % (
+        "One other verdict changes" if len(vch) == 1 else "%d verdicts change" % len(vch), "; ".join(
+            "the %s row \"%s\" moves from %sx (%s) to %sx (%s)" % (
+                {"primary": "primary", "held_out": "held-out", "follow_up": "follow-up"}[k[0]], r.trigger, x2(r.lift_before),
+                r.verdict_before, x2(r.lift_after), r.verdict_after) for k, r in vch.iterrows())))
+    if vtxt not in brief or html.escape(vtxt) not in report:
+        miss7.append("verdict sentence")
+    H = mine7.loc[("follow_up", "H_S")]
+    new = sd2[~sd2.first_report.astype(bool)].drop_duplicates("document_id")
+    if ("Before the recording-office correction below, the same test gave %sx (p = %s, %s); the correction found %d more "
+            "in-window sibling deeds (%d of them sponsor purchases), and the decision is the same." % (
+                x2(H.lift_before), p4(H.fisher_p_before), H.verdict_before, len(new), int((new.side == "sponsor bought").sum()))) not in brief:
+        miss7.append("follow-up sentence")
+    if H.verdict_before != H.verdict_after or (
+            "The Addendum A test first gave %sx (p = %s) and now gives %sx (p = %s); the decision, %s, is the same." % (
+                x2(H.lift_before), p4(H.fisher_p_before), x2(H.lift_after), p4(H.fisher_p_after), H.verdict_after)) not in re.sub(r"\s+", " ", prereg):
+        miss7.append("PREREGISTRATION.md note")
+    if "<h2>Correction: documents filed under other ACRIS recording offices</h2>" not in report or \
+            not all('">%s</td>' % html.escape(c_) in report for c_ in cells):
+        miss7.append("html card")
+    check("4.7", "recording-office correction recomputed (as first reported and corrected)", not probs and not miss7,
+          ("the first run's view (office 1 for Manhattan lots, offices 2-5 elsewhere) is confirmed by its own cached pulls for "
+           "the %d in-window sibling-deed rows outside Manhattan; Axis B2 from office-1 history and the sibling-deed flags rebuilt "
+           "both ways match; all %d rows of recording_office_fix (counts, lift + CI, p, verdicts) and the %d flag-change counts "
+           "recompute, and no trigger outside the table changed; the primary and held-out 'as first reported' values equal the "
+           "first committed results (%s); the rows, the verdict sentence (%s, %d of them primary) and the follow-up's "
+           "%sx -> %sx appear in the brief, the HTML and PREREGISTRATION.md" % (
+               n_outer, len(mine7), len(exp_fl), sc[-1][:7] if sc else "?", plural(len(vch), "verdict change"), len(prim),
+               x2(H.lift_before), x2(H.lift_after)))
+          if not (probs or miss7) else "; ".join(probs + ["missing: %s" % m for m in miss7])[:600])
+
     # ================================================================ 5. CRM handoff file
     tbl = con.execute("SELECT * FROM crm_handoff").df()
     same = list(tbl.columns) == list(crm.columns) and len(tbl) == len(crm) and \
@@ -374,8 +961,8 @@ def main():
     ok = same and len(h) == len(pool) and set(h.bbl) == set(pool.bbl) and len(live) == 30 and not crm.bbl.duplicated().any() \
         and crm.bbl.str.fullmatch(r"1\d{9}").all()
     check("5.1", "CRM handoff rows", ok,
-          "crm_handoff.csv = table crm_handoff: %d rows x %d columns; %d historical (every eligible sale, once) + %d live; "
-          "BBLs unique and 10-digit" % (len(crm), len(crm.columns), len(h), len(live)))
+          "crm_handoff.csv = table crm_handoff: %d rows x %d columns; %d historical (every eligible sale in the frame, once) + "
+          "%d live; BBLs unique and 10-digit" % (len(crm), len(crm.columns), len(h), len(live)))
     filled = {c: int((crm[c] != "").sum()) for c in FILL_IN if c in crm.columns}
     check("5.2", "CRM columns left blank", len(filled) == len(FILL_IN) and sum(filled.values()) == 0,
           "%d fill-in columns present, %d non-blank cells" % (len(filled), sum(filled.values())))
@@ -420,7 +1007,8 @@ def main():
     numbers = ["%d rows x %d columns" % (len(crm), len(crm.columns)), "| `historical_sale` | %d |" % len(h),
                "%d have `signal_A_fired` = yes; the other %d are the comparison group" % (n_flag, len(h) - n_flag),
                "| `live_watchlist` | %d |" % len(live), "%d yes:" % len(yes)]
-    numbers_brief = ["all %d eligible sales (%d flagged by Axis A, %d not) plus the %d live-watchlist" % (len(h), n_flag, len(h) - n_flag, len(live))]
+    numbers_brief = ["all %d eligible sales in the frame (%d flagged by Axis A, %d not) plus the %d live-watchlist" % (
+        len(h), n_flag, len(h) - n_flag, len(live))]
     ok = not doc_cols and all(x in crm_md for x in numbers) and all(x in brief for x in numbers_brief)
     check("5.6", "data dictionary covers the file", ok,
           "all %d columns are defined in CRM_HANDOFF.md and its row counts match the CSV%s" % (

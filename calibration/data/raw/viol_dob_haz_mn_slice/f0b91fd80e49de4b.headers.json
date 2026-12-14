@@ -1,0 +1,10 @@
+{
+ "Date": "Mon, 14 Dec 2026 19:58:30 GMT",
+ "Content-Type": "application/json;charset=utf-8",
+ "X-SODA2-Fields": "[\"isn_dob_bis_viol\",\"boro\",\"bin\",\"block\",\"lot\",\"issue_date\",\"violation_type_code\",\"violation_number\",\"violation_category\"]",
+ "X-SODA2-Types": "[\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\"]",
+ "X-SODA2-Data-Out-Of-Date": "false",
+ "X-SODA2-Truth-Last-Modified": "Mon, 14 Dec 2026 18:45:39 GMT",
+ "X-SODA2-Secondary-Last-Modified": "Mon, 14 Dec 2026 18:45:39 GMT",
+ "Last-Modified": "Mon, 14 Dec 2026 18:45:39 GMT"
+}

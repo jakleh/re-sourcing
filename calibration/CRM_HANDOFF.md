@@ -8,7 +8,7 @@
 
 | `row_type` | Rows | What they are |
 |---|---|---|
-| `historical_sale` | 587 | Every Manhattan multifamily or mixed-use (building class C, D, S) sale of $3M-$30M recorded 2025-01-01 to 2026-10-31 that passed the hygiene filters, one row per building, flagged or not. 130 have `signal_A_fired` = yes; the other 457 are the comparison group. 150 were the kill-test sample and 437 the held-out check (`analysis_sample` = primary / holdout). |
+| `historical_sale` | 587 | Every Manhattan multifamily or mixed-use (building class C, D, S) sale of $3M-$30M recorded 2025-01-01 to 2026-10-31 that passed the hygiene filters, one row per building, flagged or not (8 more sales filed under another ACRIS recording office are listed under *Known gap* instead). 130 have `signal_A_fired` = yes; the other 457 are the comparison group. 150 were the kill-test sample and 437 the held-out check (`analysis_sample` = primary / holdout). |
 | `live_watchlist` | 30 | Unsold buildings ranked by building-distress filings in the 12 months to 2026-12-14. **Exploratory / Unvalidated:** the signal did not pass the kill-test. |
 
 Historical rows are sorted by sale date, newest first, flagged and unflagged together; live rows follow by rank.
@@ -76,9 +76,25 @@ Fill every historical row, flagged or not: the unflagged rows are the comparison
 6. **Miss rate among flagged sales becomes a count:** never_aware / flagged sales. From public data alone it could be anything from none to every flagged sale not publicly credited to BKREA, which is too wide to use; that is why the brief computes no bound or cushion. With `outcome` filled, no bound is needed.
 7. **Live rows are a forward log, not a test.** Record contacts, pitches and outcomes as they happen. At the brief's estimate of about 3.12% a year for a flagged building (which assumes a 2% base rate), 30 buildings imply roughly 0.9 expected sales a year, far too few to confirm or reject the signal.
 
+## Known gap: sales filed under another ACRIS recording office
+
+ACRIS's `recorded_borough` is the recording office a document was filed under, not the property's borough. The sale frame behind this file read office 1 only, so these 8 sales, which pass the same filters (C/D/S, $3M-$30M, recorded 2025-01-01 to 2026-10-31, whole-lot deed, PLUTO hygiene) but were filed under another office, are not in it. They were found after the file was built (2026-12-14). Add them by hand if the CRM tracks them; their signal columns were not computed.
+
+| BBL | Address | Sale date (T0) | Recorded | Price | ACRIS document ID | Office |
+|---|---|---|---|---|---|---|
+| 1022250038 | 152 Sherman Avenue | 2025-02-27 | 2025-03-31 | $3,600,000 | 2025031200417001 | 3 |
+| 1011270007 | 53 West 74 Street | 2026-04-30 | 2026-05-15 | $8,300,000 | 2026050500588001 | 3 |
+| 1015680042 | 412 East 89 Street | 2026-06-04 | 2026-06-29 | $4,335,900 | 2026061700841001 | 4 |
+| 1010510040 | 414 West 42 Street | 2026-06-15 | 2026-07-27 | $3,500,000 | 2026062700062001 | 4 |
+| 1013240022 | 943 2 Avenue | 2026-06-22 | 2026-07-17 | $5,500,000 | 2026070700149001 | 4 |
+| 1004500031 | 141 1 Avenue | 2026-07-13 | 2026-07-30 | $3,000,000 | 2026072100433001 | 4 |
+| 1021530037 | 556 West 180 Street | 2026-07-30 | 2026-08-12 | $4,650,026 | 2026080900006001 | 4 |
+| 1021530040 | 550 West 180 Street | 2026-07-30 | 2026-08-12 | $4,650,026 | 2026080900006001 | 4 |
+
 ## Limits
 
 - Public records only. Filings and sales are facts; whether BKREA knew is not, and nothing here guesses it.
+- ACRIS history here reads every recording office (corrected 2026-12-14: `refi_wall_4_10y` changed on 15 historical rows and 1 live row; `signal_A_fired` and the other signal columns did not change).
 - `signal_A_fired` was WEAK / MIXED in the kill-test: lift 1.58x in-sample (p = 0.0610), 1.35x held out (p = 0.0241). It is a modest association, not a validated lead score.
 - HPD contacts are current only, and PLUTO attributes are current (26v3). ACRIS data run through 2026-11-30.
 - Full method, statistics and sources: `CALIBRATION_BRIEF.md`.

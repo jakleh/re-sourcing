@@ -10,9 +10,8 @@ from common import (AMT_HI, AMT_LO, ARMS_LENGTH_MIN, CORE_PREFIXES, CTRL_DEED_HI
                     ts_to_date)
 
 
-def load_master(c):
-    m, where = A.master_mn(c)
-    n_raw = len(m)
+def normalize_master(m):
+    m = m.copy()
     m["document_amt"] = pd.to_numeric(m["document_amt"], errors="coerce")
     m["percent_trans"] = pd.to_numeric(m["percent_trans"], errors="coerce")
     m["rec_date"] = m["recorded_datetime"].map(ts_to_date)
@@ -20,8 +19,12 @@ def load_master(c):
     # Duplicate document_ids exist in the Socrata table (1,153 extra rows, mostly identical). Keep one row per
     # document: latest document_date, then highest percent_trans (deterministic).
     m = m.sort_values(["document_id", "doc_date", "percent_trans"], ascending=[True, False, False], na_position="last")
-    m = m.drop_duplicates("document_id", keep="first").reset_index(drop=True)
-    return m, n_raw, where
+    return m.drop_duplicates("document_id", keep="first").reset_index(drop=True)
+
+
+def load_master(c):
+    m, where = A.master_mn(c)
+    return normalize_master(m), len(m), where
 
 
 def load_legals_recent(c):
@@ -229,8 +232,8 @@ def pluto_control_cohort(con, c, run_id, sold, scope):
         sold2 = sold.copy()
         sold2["deed_verified_in_bbl_history"] = sold2["bbl"].isin(sold_verified)
         ctrl["deed_verified_in_bbl_history"] = None
-        cohort = pd.concat([sold2.assign(match_level=None, matched_to_sold_bbl=None), ctrl], ignore_index=True)
-        con.execute("CREATE OR REPLACE TABLE cohort AS SELECT * FROM cohort")
+        cohort_df = pd.concat([sold2.assign(match_level=None, matched_to_sold_bbl=None), ctrl], ignore_index=True)
+        con.execute("CREATE OR REPLACE TABLE cohort AS SELECT * FROM cohort_df")
         con.execute("CREATE OR REPLACE TABLE design_params_ctrl AS SELECT * FROM (VALUES ('ctrl_bldgarea_p5', ?), ('ctrl_bldgarea_p95', ?), "
                     "('size_tercile_cut1', ?), ('size_tercile_cut2', ?)) t(k, v)",
                     [str(lo_area), str(hi_area), str(terc[0]), str(terc[1])])
@@ -288,3 +291,87 @@ def match_controls(sold, u, n_target, seed=SEED):
     rng_t0 = np.random.default_rng(seed)
     ctrl["t0"] = list(rng_t0.choice(np.array(sorted(sold["t0"])), size=len(ctrl), replace=True))
     return ctrl, terc
+
+
+def recording_offices(con, c, run_id):
+    """Stage 1b, added 2026-12-14 after the first results were reported (see the brief's correction note).
+
+    ACRIS Master's recorded_borough is the office a document was recorded in, not the property's borough. The Stage 1
+    pull (recorded_borough = 1) holds most documents citywide, but some Manhattan deeds and mortgages carry office 2, 3
+    or 4. This stage pulls every other office with the same filters (one request) and builds acris_master_all, which
+    every later step that reads a building's ACRIS history uses.
+
+    The cohorts are not redrawn: the SOLD frame and the control candidate filter keep the office-1 table, so the seeded
+    draws stay as they were. The checks that protect the design are repeated with every office: a control with a deed of
+    $1M+ recorded 2024-07-01..2026-12-01 is dropped (the Stage 1 rule), and an eligible sale whose T0 would move to an
+    earlier qualifying deed stops the run. Qualifying sales the frame missed are listed in sale_frame_office_gap."""
+    with Stage(con, run_id, "recording_offices") as st:
+        raw, where = A.master_other_offices(c)
+        o = normalize_master(raw)
+        o["recorded_office"] = o["recorded_borough"].astype(str)
+        cols = "document_id, doc_type, doc_date, rec_date, document_amt, percent_trans"
+        con.execute("CREATE OR REPLACE TABLE acris_master_other_offices AS SELECT %s, recorded_office FROM o" % cols)
+        overlap = con.execute("SELECT count(*) FROM acris_master_other_offices JOIN acris_master_mn USING (document_id)").fetchone()[0]
+        if overlap:
+            raise RuntimeError("%d documents appear under office 1 and under another office" % overlap)
+        con.execute("CREATE OR REPLACE TABLE acris_master_all AS SELECT %s, '1' AS recorded_office FROM acris_master_mn "
+                    "UNION ALL SELECT %s, recorded_office FROM acris_master_other_offices" % (cols, cols))
+        con.execute("INSERT INTO design_params VALUES ('master_other_offices_where', ?)", [where])
+        m = con.execute("SELECT * FROM acris_master_all").df()
+        m["rec_date"] = pd.to_datetime(m["rec_date"]).dt.date
+        m["doc_date"] = pd.to_datetime(m["doc_date"]).dt.date
+
+        # 1. controls: the Stage 1 no-deed check, repeated with every office
+        coh = con.execute("SELECT bbl, cohort FROM cohort").df()
+        lg = con.execute("SELECT DISTINCT document_id, bbl FROM cohort_legals_full").df()
+        hist = lg.merge(m, on="document_id")
+        bad = hist[(hist.doc_type == "DEED") & (hist.document_amt >= ARMS_LENGTH_MIN) & (hist.rec_date >= CTRL_DEED_LO)
+                   & (hist.rec_date <= CTRL_DEED_HI) & hist.bbl.isin(set(coh.loc[coh.cohort == "UNSOLD", "bbl"]))]
+        failed = sorted(set(bad.bbl))
+        con.execute("CREATE OR REPLACE TABLE control_verification_failures_offices AS SELECT * FROM bad")
+        if failed:
+            con.execute("DELETE FROM cohort WHERE bbl IN (%s)" % ",".join("'%s'" % b for b in failed))
+
+        # 2. eligible sales: an earlier qualifying deed under another office would move T0
+        q = m[(m.recorded_office != "1") & (m.doc_type == "DEED") & (m.document_amt >= AMT_LO) & (m.document_amt <= AMT_HI)
+              & (m.rec_date >= SOLD_REC_LO) & (m.rec_date <= SOLD_REC_HI)]
+        q = q[~(q.percent_trans.notna() & (q.percent_trans != 0) & (q.percent_trans != 100))]
+        l = con.execute("SELECT * FROM acris_legals_mn_recent").df()
+        j = q.merge(l, on="document_id")
+        j = j[~((j.air_rights == "Y") | (j.subterranean_rights == "Y") | (j.partial_lot == "P"))].copy()
+        j["t0"] = [t0_rule(a, b)[0] for a, b in zip(j.doc_date, j.rec_date)]
+        pool = con.execute("SELECT bbl, t0 FROM sold_eligible_pool").df()
+        pool["t0"] = pd.to_datetime(pool["t0"]).dt.date
+        moved = j.merge(pool, on="bbl", suffixes=("", "_pool"))
+        moved = moved[moved.t0 < moved.t0_pool]
+        if len(moved):
+            raise RuntimeError("other-office deeds would move T0 for %s" % sorted(set(moved.bbl)))
+
+        # 3. the frame gap: qualifying sales of lots outside the pool, through the Stage 1 PLUTO hygiene and scope rules
+        p = con.execute("SELECT * FROM pluto_mn").df()
+        g = j[~j.bbl.isin(set(pool.bbl))].merge(p, on="bbl", suffixes=("_legal", ""))
+        fl = pluto_hygiene_flags(g)
+        g = g[~(fl.is_condo_class | fl.bad_owner | fl.too_big | fl.noncore_class).values]
+        scope = dict(con.execute("SELECT k, v FROM design_params").fetchall())["scope"].split("/")
+        g = g[g.bldgclass.str[:1].isin(scope)].sort_values(["bbl", "t0", "document_id"]).drop_duplicates("bbl", keep="first")
+        gap = g[["bbl", "address", "zipcode", "bldgclass", "bldgarea", "ownername", "document_id", "recorded_office", "doc_date",
+                 "rec_date", "t0", "document_amt"]].sort_values(["t0", "bbl"]).reset_index(drop=True)
+        con.execute("CREATE OR REPLACE TABLE sale_frame_office_gap AS SELECT * FROM gap")
+
+        # 4. how common it is: Manhattan whole-lot deeds of $1M+ with document IDs from 2023-2026 (the legals pull's span)
+        dm = m[(m.doc_type == "DEED") & (m.document_amt >= ARMS_LENGTH_MIN)].merge(l[["document_id"]].drop_duplicates(), on="document_id")
+        n_scope = con.execute("SELECT count(*) FROM sold_eligible_pool WHERE prefix IN (%s)" % ",".join("'%s'" % x for x in scope)).fetchone()[0]
+        audit = [("other_office_rows_raw", len(raw)), ("other_office_documents", len(o)),
+                 ("mn_deeds_1m_docid_2023_2026", dm.document_id.nunique()),
+                 ("mn_deeds_1m_docid_2023_2026_other_office", dm[dm.recorded_office != "1"].document_id.nunique()),
+                 ("primary_controls_failing", len(failed)), ("eligible_sales_t0_moved", 0),
+                 ("frame_gap_lots", len(gap)), ("scope_pool_lots", n_scope)]
+        ad = pd.DataFrame(audit, columns=["k", "n"])
+        con.execute("CREATE OR REPLACE TABLE recording_office_audit AS SELECT * FROM ad")
+        st.set(records_in=len(raw), records_out=len(o), match_rate_pct=None, null_rate_pct=None,
+               notes=("%d documents (DEED >= $1M since 2009, MTGE/M&CON/AGMT >= $1M since 2014) filed under offices other than 1 "
+                      "(%d raw rows); acris_master_all = %d office-1 + %d other. Manhattan deeds >= $1M with 2023-2026 document IDs: "
+                      "%d of %d under another office. Primary controls failing the no-deed check with every office: %d. "
+                      "Eligible sales whose T0 would move: 0. Scope-eligible sales outside the frame (deed under another office): %d."
+                      % (len(o), len(raw), con.execute("SELECT count(*) FROM acris_master_mn").fetchone()[0], len(o),
+                         dm[dm.recorded_office != "1"].document_id.nunique(), dm.document_id.nunique(), len(failed), len(gap))))

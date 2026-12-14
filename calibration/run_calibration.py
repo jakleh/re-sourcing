@@ -3,9 +3,11 @@
     python3 run_calibration.py            # live: cache first, then network (300-call cap across all runs)
     python3 run_calibration.py replay     # zero network: rebuild calibration.duckdb from data/raw
 
-Stages (each logged to calibration_runs): acris_sold_cohort, pluto_control_cohort, hpd_entity_resolution,
-axis_a_distress, axis_b_sponsor_capital, calibration_stats, holdout_replication, capture_spotcheck, live_watchlist,
-crm_handoff.
+Stages (each logged to calibration_runs): acris_sold_cohort, pluto_control_cohort, recording_offices (added
+2026-12-14: ACRIS documents filed under recording offices other than 1), hpd_entity_resolution, axis_a_distress,
+axis_b_sponsor_capital, calibration_stats, holdout_violation_coverage, holdout_replication, capture_spotcheck,
+live_watchlist, crm_handoff, followup_sibling_sale (post-hoc, PREREGISTRATION.md Addendum A), recording_office_fix
+(every affected statistic as first reported and as corrected).
 """
 import os
 import sys
@@ -31,6 +33,10 @@ def compact():
 
 
 def main(mode="live", upto=None):
+    from common import DB_PATH
+    for path in (DB_PATH, DB_PATH + ".wal"):   # every run builds the database from scratch: no table outlives its stage
+        if os.path.exists(path):
+            os.remove(path)
     c = CalClient(mode)
     con = connect()
     init_runs(con)
@@ -39,6 +45,7 @@ def main(mode="live", upto=None):
     import stage1_cohorts as s1
     sold, scope = s1.acris_sold_cohort(con, c, run_id)
     ctrl = s1.pluto_control_cohort(con, c, run_id, sold, scope)
+    s1.recording_offices(con, c, run_id)
     if upto == "stage1":
         return
     import stage2_entities as s2
@@ -61,6 +68,10 @@ def main(mode="live", upto=None):
     s5.live_watchlist(con, c, run_id)
     import stage6_crm as s6
     s6.crm_handoff(con, c, run_id)
+    import stage7_followup as s7
+    s7.followup_sibling_sale(con, c, run_id)
+    import stage8_office_fix as s8
+    s8.recording_office_fix(con, run_id)
     con.close()
     compact()
     print("done; HTTP ledger total %d/300; this run: %d network calls, %d cache hits" % (c.total_calls(), c.session_calls, c.cache_hits))

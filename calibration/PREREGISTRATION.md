@@ -150,3 +150,25 @@ deed in the window) when it has at least 10 triggered buildings; otherwise only 
 
 **Reporting.** The result is reported whatever it is, with the number of linkage-valid buildings, the number with at
 least one sibling, and the triggered counts, as a labeled post-hoc follow-up in `CALIBRATION_BRIEF.md`.
+
+## Note added after the Addendum A test ran (2026-12-14)
+
+This note changes no rule above; it makes the Addendum A heading more precise. The heading says the addendum was
+committed "before any held-out sponsor data was pulled". Two held-out inputs had in fact been pulled earlier, for the
+CRM handoff file (commit bfcc56f): the current HPD contacts (owner, head officer and managing-agent names) of the 437
+held-out sold buildings, and the ACRIS Parties of their sale deeds. The CRM file showed each sale's
+`hpd_registration_reflects` label, so the number of held-out sales that could be linked (97) was visible when the
+addendum was written. Nothing that links a held-out building to its siblings had been pulled: the controls' HPD
+contacts, the citywide search for held-out sponsor names, the sibling registrations, the other-borough sibling legals and
+the parties of every sibling deed were all requested after commit 7e99860 (timestamps in `logs/http_ledger.tsv`;
+`verify_calibration.py` checks them). The deed records themselves come from ACRIS Master tables: the Stage 1 table
+(recording office 1, pulled for the cohort build; it holds most deeds citywide) and the other-office table described
+below. A deed record does not say which buildings are siblings.
+
+**Recording-office correction (2026-12-14, after the test first ran).** ACRIS Master's `recorded_borough` is the office
+a document was recorded in, not the property's borough. The first run read Manhattan sibling deeds, and every sampled
+building's own deeds and mortgages, from office 1 only, and other-borough sibling deeds from offices 2-5 only. One
+request (`acris_master_other_offices`) added every other office, and the whole pipeline was re-run with the same rules.
+The Addendum A test first gave 1.95x (p = 0.1453) and now gives 1.29x (p = 0.4865); the decision, NOT SUPPORTED, is the
+same. No rule, threshold or window above changed, and no primary verdict changed; table `recording_office_fix` lists
+every affected number as first computed and as corrected.
