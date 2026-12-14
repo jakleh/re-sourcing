@@ -7,7 +7,7 @@ Stages (each logged to calibration_runs): acris_sold_cohort, pluto_control_cohor
 2026-12-14: ACRIS documents filed under recording offices other than 1), hpd_entity_resolution, axis_a_distress,
 axis_b_sponsor_capital, calibration_stats, holdout_violation_coverage, holdout_replication, capture_spotcheck,
 live_watchlist, crm_handoff, followup_sibling_sale (post-hoc, PREREGISTRATION.md Addendum A), recording_office_fix
-(every affected statistic as first reported and as corrected).
+(every affected statistic as first reported and as corrected), threshold_sweep (post-hoc, Addendum B).
 """
 import os
 import sys
@@ -72,6 +72,8 @@ def main(mode="live", upto=None):
     s7.followup_sibling_sale(con, c, run_id)
     import stage8_office_fix as s8
     s8.recording_office_fix(con, run_id)
+    import stage9_sweep as s9
+    s9.sweep(con, run_id)
     con.close()
     compact()
     print("done; HTTP ledger total %d/300; this run: %d network calls, %d cache hits" % (c.total_calls(), c.session_calls, c.cache_hits))

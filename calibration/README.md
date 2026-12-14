@@ -5,14 +5,15 @@ A separate module; the radar deliverables in the repository root are untouched (
 
 **Read first**
 
-- `CALIBRATION_BRIEF.md`: verdict, results, held-out replication, the post-hoc sibling-sale follow-up, caveats, sources,
-  and the verification output.
+- `CALIBRATION_BRIEF.md`: verdict, results, held-out replication, the post-hoc sibling-sale follow-up and sweep of cut
+  points, caveats, sources, and the verification output.
 - `calibration_report.html`: the same results as a self-contained page (light and dark mode).
 - `crm_handoff.csv` + `CRM_HANDOFF.md`: one row per eligible sale (587) and live-watchlist building (30), public
   records filled, CRM columns blank, so a brokerage can join it to its own CRM on BBL.
 - `historical_calibration_results.csv` (the 350 cohort buildings and their features), `live_watchlist.csv` (top 10),
-  `calibration_stats.csv`, `PREREGISTRATION.md` (definitions committed before any feature was computed; Addendum A
-  fixes the post-hoc follow-up's hypothesis and decision rule before its data was pulled).
+  `calibration_stats.csv`, `sweep_grid.csv` (every rule the post-hoc sweep tried), `PREREGISTRATION.md` (definitions
+  committed before any feature was computed; Addendum A fixes the post-hoc follow-up's hypothesis and decision rule
+  before its data was pulled; Addendum B fixes the sweep's grid, search correction and winner rule before it was run).
 - Post-hoc follow-up: `stage7_followup.py` tests, on held-out data only, whether a sponsor's recent sale of another
   building goes with fewer sales of the subject. Its tables in `calibration.duckdb` start with `followup_`; it never
   changes a primary verdict.
@@ -22,6 +23,11 @@ A separate module; the radar deliverables in the repository root are untouched (
   `acris_master_all` (office 1 plus the rest). The `*_office1` tables keep the first run's view, `stage8_office_fix.py`
   lays out every affected number as first reported and as corrected (`recording_office_fix`,
   `recording_office_flag_changes`), and `sale_frame_office_gap` lists the 8 eligible sales the office-1 frame missed.
+- Post-hoc sweep (Addendum B): `stage9_sweep.py` (committed with the addendum and unchanged since) tries 75 cut points,
+  signs and combining rules for Axis A and B2 on the primary sample, corrects each for the search with 10,000 label
+  shuffles (single-step maxT per axis), and tests the strongest positive rule per axis once on the held-out sales.
+  Tables `sweep_grid` (every rule; also `sweep_grid.csv`, where rules that no building triggers have a blank lift,
+  odds ratio and z) and `sweep_winners` (the held-out tests). It never changes a pre-registered verdict.
 
 **Run** (Python 3 with duckdb, pandas, numpy, scipy)
 

@@ -56,7 +56,7 @@ PRIMARY = ["A", "B1", "B2", "A_AND_B"]
 REQUIRED_STAGES = ["acris_sold_cohort", "pluto_control_cohort", "hpd_entity_resolution", "axis_a_distress",
                    "axis_b_sponsor_capital", "calibration_stats", "live_watchlist"]
 EXTRA_STAGES = ["recording_offices", "holdout_violation_coverage", "holdout_replication", "capture_spotcheck", "crm_handoff",
-                "followup_sibling_sale", "recording_office_fix"]
+                "followup_sibling_sale", "recording_office_fix", "threshold_sweep"]
 # post-hoc follow-up (PREREGISTRATION.md Addendum A): its decision rule, and the ledger stages whose requests decide it
 # (acris_master_other_offices, the recording-office correction, also feeds its deed lookup)
 FU_SUPPORT_LIFT, FU_ALPHA, FU_MIN_N = 0.40, 0.05, 10
@@ -72,6 +72,18 @@ OFIX_LABEL = {"primary": "Primary", "held_out": "Held-out", "follow_up": "Follow
 FLIP_COLS = ["on_to_off_sold", "off_to_on_sold", "on_to_off_ctrl", "off_to_on_ctrl"]
 FILL_IN = ["crm_property_id", "crm_first_record_date", "date_first_aware", "owner_contacted", "first_owner_contact_date",
            "pitched", "pitch_date", "outcome", "lost_to", "pass_reason", "crm_notes"]
+# post-hoc sweep (PREREGISTRATION.md Addendum B): its grid and search correction, re-implemented from the addendum
+SW_KS, SW_COMPOSITE, SW_LO, SW_HI, SW_HOLD = (1, 2, 3, 5, 10), (2, 3, 5, 10), (2, 3, 4, 5), (7, 8, 10, 12), (3, 5, 10, 15)
+SW_PERM, SW_SEED, SW_MIN, SW_TIE = 10_000, 42, 10, 1e-9
+SW_COMP = {"E": "dob_ecb_count_win", "E1": "ecb_class1_swo_win", "D": "dob_haz_viol_win", "H": "hpd_class_c_win"}
+SW_NAME = {"E": "ECB, any severity", "E1": "ECB Class 1 / stop work", "D": "DOB hazardous", "H": "HPD Class C"}
+# cells that equal a pre-registered rule: (that rule on the features table, the held-out replication row it repeats)
+SW_CURRENT = {"A1:E1>=1": ("ecb_class1_swo_win >= 1", "A_c1"), "A1:H>=1": ("hpd_class_c_win >= 1", "A_hpdc1"),
+              "A2:sum>=3": ("severe_total_win >= 3", "A_sev3"), "A5:composite k=3": ("signal_A", "A"),
+              "B2a:[4,10]": ("refi_wall", "B2_refi"), "B2b:[4,10]": ("refi_wall_mtge_only", "B2_refi_mtge"),
+              "B2c:15y": ("long_hold", "B2_hold"), "B2d:refi OR hold": ("signal_B2", "B2")}
+SW_AXIS = {"A": "Axis A", "B2": "Axis B2"}
+SW_BLANK = ["lift", "lift_ci_lo", "lift_ci_hi", "odds_ratio", "or_ci_lo", "or_ci_hi", "z"]
 
 results = []
 
@@ -111,8 +123,8 @@ def stats2x2(a, b, c, d):
             "n_triggered": a + c, "sold_rate": r1, "unsold_rate": r0, "lift": lift,
             "lift_ci_lo": math.exp(math.log(lift) - Z * se_l), "lift_ci_hi": math.exp(math.log(lift) + Z * se_l),
             "odds_ratio": orr, "or_ci_lo": math.exp(math.log(orr) - Z * se_o), "or_ci_hi": math.exp(math.log(orr) + Z * se_o),
-            "fisher_p": p, "p_sale_given_trigger": r1 * PI / (r1 * PI + r0 * (1 - PI)),
-            "p_sale_given_no_trigger": (1 - r1) * PI / ((1 - r1) * PI + (1 - r0) * (1 - PI))}
+            "fisher_p": p, "p_sale_given_trigger": r1 * PI / (r1 * PI + r0 * (1 - PI)) if r1 + r0 > 0 else float("nan"),
+            "p_sale_given_no_trigger": (1 - r1) * PI / ((1 - r1) * PI + (1 - r0) * (1 - PI)) if r1 + r0 < 2 else float("nan")}
 
 
 def verdict(s):
@@ -191,6 +203,7 @@ def b2_inputs(hist, obs):
         age, age_mt = [(o - x[-1]).days / 365.25 if x else None for x in (fin, mt)]
         cut = o - timedelta(days=round(HOLD_YEARS * 365.25))
         r = {"last_deed_date": deeds[-1] if deeds else None, "last_financing_date": fin[-1] if fin else None,
+             "age": age, "age_mt": age_mt,
              "refi_wall": age is not None and REFI_LO <= age <= REFI_HI,
              "refi_wall_mtge_only": age_mt is not None and REFI_LO <= age_mt <= REFI_HI,
              "long_hold": not any(x > cut for x in deeds)}
@@ -230,6 +243,71 @@ def ofix_side(r, tag):
 
 def ofix_verdict(v):
     return "exploratory" if v.startswith("exploratory") else ("counts only" if v.startswith("COUNTS ONLY") else v)
+
+
+def sw_band(v, lo, hi):
+    v = pd.to_numeric(pd.Series(v), errors="coerce").to_numpy(dtype=float)
+    return (v >= lo) & (v <= hi)
+
+
+def sw_hold(g, h):
+    """No DEED of $1M+ recorded in the h years before obs (none on record counts as none)."""
+    return np.array([D(ld) is None or D(ld) <= o - timedelta(days=round(h * 365.25)) for ld, o in zip(g.last_deed, g.obs)],
+                    dtype=bool)
+
+
+def sw_cells():
+    """Addendum B's grid in its order: (axis, family, cell_id, label, rule on a sweep frame)."""
+    out = []
+    for s_, nm in SW_NAME.items():
+        for k in SW_KS:
+            out.append(("A", "single", "A1:%s>=%d" % (s_, k), "%s >= %d" % (nm, k), lambda g, s_=s_, k=k: g[s_].to_numpy() >= k))
+    for k in SW_KS:
+        out.append(("A", "sum_all", "A2:sum>=%d" % k, "ECB + DOB hazardous + HPD C >= %d" % k,
+                    lambda g, k=k: (g.E + g.D + g.H).to_numpy() >= k))
+    for k in SW_KS:
+        out.append(("A", "sum_severe", "A3:severe>=%d" % k, "ECB Class 1 + DOB hazardous + HPD C >= %d" % k,
+                    lambda g, k=k: (g.E1 + g.D + g.H).to_numpy() >= k))
+    for m in (2, 3):
+        out.append(("A", "breadth", "A4:sources>=%d" % m, "filings from at least %d of ECB, DOB hazardous, HPD C" % m,
+                    lambda g, m=m: ((g.E > 0).astype(int) + (g.D > 0).astype(int) + (g.H > 0).astype(int)).to_numpy() >= m))
+    for k in SW_COMPOSITE:
+        out.append(("A", "composite", "A5:composite k=%d" % k, "ECB Class 1 + DOB hazardous >= 1, or all filings >= %d" % k,
+                    lambda g, k=k: ((g.E1 + g.D >= 1) | (g.E + g.D + g.H >= k)).to_numpy()))
+    for fam, pre, col, nm in (("refi_all", "B2a", "age", "any financing"), ("refi_mtge", "B2b", "age_m", "MTGE only")):
+        for lo in SW_LO:
+            for hi in SW_HI:
+                out.append(("B2", fam, "%s:[%d,%d]" % (pre, lo, hi), "last %s %d-%d years before" % (nm, lo, hi),
+                            lambda g, col=col, lo=lo, hi=hi: sw_band(g[col], lo, hi)))
+    for h_ in SW_HOLD:
+        out.append(("B2", "hold", "B2c:%dy" % h_, "no deed of $1M+ in the %d years before" % h_, lambda g, h_=h_: sw_hold(g, h_)))
+    out += [("B2", "combo", "B2d:refi OR hold", "refi 4-10 y OR no deed in 15 y", lambda g: sw_band(g.age, 4, 10) | sw_hold(g, 15)),
+            ("B2", "combo", "B2d:refi AND hold", "refi 4-10 y AND no deed in 15 y", lambda g: sw_band(g.age, 4, 10) & sw_hold(g, 15)),
+            ("B2", "combo", "B2d:refi AND NOT hold", "refi 4-10 y AND a deed within 15 y",
+             lambda g: sw_band(g.age, 4, 10) & ~sw_hold(g, 15))]
+    return out
+
+
+def sw_z(a, b, c, d):
+    """Woolf z = ln(OR) / SE(ln OR), +0.5 on every cell of a table that has a zero cell (vectorized)."""
+    a, b, c, d = (np.asarray(x, dtype=float) for x in (a, b, c, d))
+    k = np.where(np.minimum(np.minimum(a, b), np.minimum(c, d)) == 0, 0.5, 0.0)
+    a, b, c, d = a + k, b + k, c + k, d + k
+    return np.log(a * d / (b * c)) / np.sqrt(1 / a + 1 / b + 1 / c + 1 / d)
+
+
+def sw_label(r):
+    return "%s%s" % (r["label"], " (current: `%s`)" % r["current_rule"] if isinstance(r["current_rule"], str) else "")
+
+
+def sw_shown(g):
+    """The brief's table: per axis the 5 strongest positive eligible cells, then the 2 strongest negative ones."""
+    el, out = g[g.eligible.astype(bool)], []
+    for ax in ("A", "B2"):
+        e = el[el.axis == ax]
+        out.append(e[e.z > 0].sort_values(["z", "n_triggered", "grid_order"], ascending=[False, False, True]).head(5))
+        out.append(e[e.z < 0].sort_values(["z", "n_triggered", "grid_order"], ascending=[True, False, True]).head(2))
+    return pd.concat(out)
 
 
 def main():
@@ -341,6 +419,60 @@ def main():
           ("Addendum A first committed in %s; that commit holds no follow-up code, the file has only been appended to since, "
            "all %d follow-up requests in the ledger are timestamped after it, and the decision rule in stage7_followup.py "
            "(0.40 / 0.05 / 10) matches the addendum" % (add_c[:7], len(fu_led))) if not probs else "; ".join(probs))
+
+    adb = git("log", "--reverse", "--format=%H", "-S## Addendum B", "--", "calibration/PREREGISTRATION.md").stdout.split()
+    add_b = adb[0] if adb else None
+    add_b_short = git("rev-parse", "--short", add_b).stdout.strip() if add_b else "?"
+    probs = []
+    if not add_b:
+        probs.append("no commit adds Addendum B")
+    else:
+        b_text = git("show", "%s:calibration/PREREGISTRATION.md" % add_b).stdout
+        if not prereg.startswith(b_text):
+            probs.append("PREREGISTRATION.md was edited above its end since the Addendum B commit")
+        tree_b = git("ls-tree", "-r", "--name-only", add_b, "calibration/").stdout.split()
+        if "calibration/stage9_sweep.py" not in tree_b:
+            probs.append("stage9_sweep.py is not in the Addendum B commit")
+        elif git("show", "%s:calibration/stage9_sweep.py" % add_b).stdout != open(os.path.join(HERE, "stage9_sweep.py"), encoding="utf-8").read():
+            probs.append("stage9_sweep.py changed after the Addendum B commit")
+        if "calibration/sweep_grid.csv" in tree_b or "post-hoc sweep" in git("show", "%s:calibration/CALIBRATION_BRIEF.md" % add_b).stdout.lower():
+            probs.append("sweep results already in the Addendum B commit")
+        blob = subprocess.run(["git", "show", "%s:calibration/calibration.duckdb" % add_b], cwd=ROOT, capture_output=True).stdout
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            pth = os.path.join(td, "at_addendum_b.duckdb")
+            with open(pth, "wb") as fh:
+                fh.write(blob)
+            c0 = duckdb.connect(pth, read_only=True) if blob else None
+            tabs0 = {r_[0] for r_ in c0.execute("SELECT table_name FROM information_schema.tables").fetchall()} if c0 else set()
+            if c0:
+                c0.close()
+        if not tabs0 or {"sweep_grid", "sweep_winners"} & tabs0:
+            probs.append("the database committed with Addendum B is missing or already holds sweep tables")
+        t_ = re.sub(r"\s+", " ", b_text)
+        for ph in ("Committed before any cell below was computed with the real SOLD / UNSOLD labels",
+                   "k in {1, 2, 3, 5, 10}", "k in {2, 3, 5, 10}", "lo in {2, 3, 4, 5}, hi in {7, 8, 10, 12}", "h in {3, 5, 10, 15}",
+                   "36 cells.", "39 cells.", "10,000 permutations", "default_rng(42)", "T >= |z| - 1e-9",
+                   "at least 10 primary buildings trigger and at least 10 do not",
+                   "the winner is the eligible cell with the largest positive z",
+                   "Ties go to the cell with more triggered buildings, then to the first in grid order",
+                   "Only the winner's rule is computed on the held-out sample", "Holm-adjusted p across the two held-out tests"):
+            if ph not in t_:
+                probs.append("addendum lacks: " + ph)
+        s9 = open(os.path.join(HERE, "stage9_sweep.py"), encoding="utf-8").read()
+        for ln in ("KS = %s" % (SW_KS,), "COMPOSITE_KS = %s" % (SW_COMPOSITE,), "BAND_LO, BAND_HI = %s, %s" % (SW_LO, SW_HI),
+                   "HOLD_YEARS = %s" % (SW_HOLD,), "N_PERM, SEED, MIN_CELL, TIE_TOL = 10_000, %d, %d, 1e-9" % (SW_SEED, SW_MIN)):
+            if ln not in s9:
+                probs.append("stage9_sweep.py lacks: " + ln)
+        if ("Addendum B was committed in %s before the grid was run on the real sold / unsold labels" % add_b_short) not in brief \
+                or ("design committed in %s before the grid was run on the real labels" % add_b_short) not in report:
+            probs.append("the brief or the HTML does not name the Addendum B commit")
+    check("1.8", "post-hoc sweep registered before its results", not probs,
+          ("Addendum B first committed in %s together with stage9_sweep.py, which is byte-identical today; that commit holds "
+           "no sweep result (no sweep_grid.csv, no sweep tables in its database, no sweep in its brief); the file has only "
+           "been appended to since; the grid, the 10,000-shuffle correction and the winner rule in stage9_sweep.py match the "
+           "addendum, and the brief and the HTML name the commit. The repository cannot show when the grid was first run on "
+           "the real labels" % add_b_short) if not probs else "; ".join(probs))
 
     # ================================================================ 2. cohort integrity
     coh = con.execute("SELECT * FROM cohort").df()
@@ -952,6 +1084,257 @@ def main():
                n_outer, len(mine7), len(exp_fl), sc[-1][:7] if sc else "?", plural(len(vch), "verdict change"), len(prim),
                x2(H.lift_before), x2(H.lift_after)))
           if not (probs or miss7) else "; ".join(probs + ["missing: %s" % m for m in miss7])[:600])
+
+    # 4.8 post-hoc sweep (PREREGISTRATION.md Addendum B), re-implemented from the addendum. Component counts are the features
+    # checked in 4.1; financing ages and the last deed come from the ACRIS rebuild of 2.6 (every recording office).
+    probs, miss8 = [], []
+    sg = con.execute("SELECT * FROM sweep_grid ORDER BY grid_order").df()
+    sw = con.execute("SELECT * FROM sweep_winners ORDER BY axis").df()
+
+    def sw_frame(f, b2):
+        f = f.sort_values("bbl").reset_index(drop=True)
+        g = pd.DataFrame({"bbl": f.bbl.to_numpy(), "cohort": f.cohort.to_numpy()})
+        for k, col in SW_COMP.items():
+            g[k] = f[col].fillna(0).astype(int).to_numpy()
+        g["obs"] = dates(f.obs_date)
+        for k, src in (("age", "age"), ("age_m", "age_mt"), ("last_deed", "last_deed_date")):
+            g[k] = pd.Series([b2[b][src] for b in g.bbl], dtype=object)
+        return g, f
+
+    gP, fPs = sw_frame(fP, b2P)
+    gH, fHs = sw_frame(fH, b2H)
+    grid = sw_cells()
+    rules = {c_[2]: c_[4] for c_ in grid}
+    rows8, trigs = [], []
+    for i, (ax, fam, cid, lab, rule) in enumerate(grid):
+        t = np.asarray(rule(gP), dtype=bool)
+        a, b, c, d = counts(gP, t)
+        st = stats2x2(a, b, c, d)
+        st.update(axis=ax, family=fam, cell_id=cid, label=lab, grid_order=i, z=float(sw_z(a, b, c, d)),
+                  eligible=(a + c) >= SW_MIN and (b + d) >= SW_MIN)
+        rows8.append(st)
+        trigs.append(t)
+    mine8 = pd.DataFrame(rows8)
+    T8 = np.column_stack(trigs).astype(np.int32)
+    yP = gP.cohort.isin(["SOLD", "SOLD_HOLDOUT"]).to_numpy()
+    Yp = np.random.default_rng(SW_SEED).permuted(np.tile(yP.astype(np.int32), (SW_PERM, 1)), axis=1)
+    Ap = Yp @ T8
+    n1_, n_, nt_ = int(yP.sum()), len(yP), T8.sum(axis=0)
+    Zp = np.abs(sw_z(Ap, n1_ - Ap, nt_ - Ap, (n_ - n1_) - (nt_ - Ap)))
+    mine8["p_familywise"] = np.nan
+    for ax in ("A", "B2"):
+        m_ = ((mine8.axis == ax) & mine8.eligible).to_numpy()
+        tmax = Zp[:, m_].max(axis=1)
+        mine8.loc[m_, "p_familywise"] = [(1 + int((tmax >= abs(z_) - SW_TIE).sum())) / (SW_PERM + 1) for z_ in mine8.loc[m_, "z"]]
+    win8 = {}
+    for ax in ("A", "B2"):
+        e = mine8[(mine8.axis == ax) & mine8.eligible & (mine8.z > 0)]
+        if len(e):
+            win8[ax] = e.sort_values(["z", "n_triggered", "grid_order"], ascending=[False, False, True]).iloc[0].cell_id
+    mine8["winner"] = mine8.cell_id.isin(set(win8.values()))
+    mine8["current_rule"] = [SW_CURRENT[c_][0] if c_ in SW_CURRENT else None for c_ in mine8.cell_id]
+    # (a) the grid table
+    num8 = ["n_triggered", "a_sold_trig", "b_sold_not", "c_unsold_trig", "d_unsold_not", "sold_rate", "unsold_rate", "lift",
+            "lift_ci_lo", "lift_ci_hi", "odds_ratio", "or_ci_lo", "or_ci_hi", "fisher_p", "z", "p_familywise"]
+    if list(sg.cell_id) != list(mine8.cell_id) or list(sg.grid_order) != list(mine8.grid_order):
+        probs.append("sweep_grid does not hold the addendum's grid in order")
+    else:
+        for col in ("axis", "family", "label"):
+            if list(sg[col]) != list(mine8[col]):
+                probs.append("sweep_grid %s" % col)
+        for col in ("eligible", "winner"):
+            if [bool(x) for x in sg[col]] != [bool(x) for x in mine8[col]]:
+                probs.append("sweep_grid %s" % col)
+        if [x if isinstance(x, str) else None for x in sg.current_rule] != [x if isinstance(x, str) else None for x in mine8.current_rule]:
+            probs.append("sweep_grid current_rule")
+        for col in num8:
+            bad = [c_ for c_, x, y in zip(mine8.cell_id, sg[col], mine8[col])
+                   if not ((pd.isna(x) and pd.isna(y)) or (not pd.isna(x) and not pd.isna(y) and close(x, y)))]
+            if bad:
+                probs.append("sweep_grid %s differs for %s" % (col, bad[:3]))
+    # (b) cells that repeat a pre-registered rule equal it, on both samples
+    for cid, (rname, _) in SW_CURRENT.items():
+        for g_, f_ in ((gP, fPs), (gH, fHs)):
+            col, _, k = rname.partition(" >= ")
+            want = (f_[col] >= int(k)).to_numpy() if k else f_[col].astype(bool).to_numpy()
+            if (np.asarray(rules[cid](g_), dtype=bool) != want).any():
+                probs.append("cell %s differs from %s" % (cid, rname))
+    # (c) the winners and their one held-out test
+    rowsw = []
+    for ax, cid in sorted(win8.items()):
+        p_ = mine8.set_index("cell_id").loc[cid]
+        a, b, c, d = counts(gH, np.asarray(rules[cid](gH), dtype=bool))
+        st = stats2x2(a, b, c, d)
+        rowsw.append({"axis": ax, "cell_id": cid, "label": p_.label, "p_a_sold_trig": p_.a_sold_trig, "p_n_sold": p_.n_sold,
+                      "p_c_unsold_trig": p_.c_unsold_trig, "p_n_unsold": p_.n_unsold, "p_lift": p_.lift, "p_lift_ci_lo": p_.lift_ci_lo,
+                      "p_lift_ci_hi": p_.lift_ci_hi, "p_fisher_p": p_.fisher_p, "p_z": p_.z, "p_familywise": p_.p_familywise,
+                      "h_a_sold_trig": a, "h_n_sold": a + b, "h_c_unsold_trig": c, "h_n_unsold": c + d, "h_lift": st["lift"],
+                      "h_lift_ci_lo": st["lift_ci_lo"], "h_lift_ci_hi": st["lift_ci_hi"], "h_odds_ratio": st["odds_ratio"],
+                      "h_fisher_p": st["fisher_p"], "h_n_triggered": a + c, "verdict": verdict(st),
+                      "known_before": SW_CURRENT[cid][1] if cid in SW_CURRENT else None})
+    mw8 = pd.DataFrame(rowsw)
+    order_ = sorted(range(len(mw8)), key=lambda i: mw8.h_fisher_p[i])
+    holm8, run_ = {}, 0.0
+    for rank, i in enumerate(order_):
+        run_ = max(run_, min(1.0, (len(order_) - rank) * mw8.h_fisher_p[i]))
+        holm8[i] = run_
+    mw8["h_holm_p"] = [holm8[i] for i in range(len(mw8))]
+    if list(sw.columns) != list(mw8.columns) or list(sw.cell_id) != list(mw8.cell_id):
+        probs.append("sweep_winners: different winners or columns")
+    else:
+        for col in mw8.columns:
+            for x, y in zip(sw[col], mw8[col]):
+                if isinstance(y, str) or isinstance(x, str) or y is None:
+                    ok_ = (x if isinstance(x, str) else None) == (y if isinstance(y, str) else None)
+                else:
+                    ok_ = close(x, y)
+                if not ok_:
+                    probs.append("sweep_winners %s" % col)
+                    break
+    R8 = con.execute("SELECT * FROM replication_stats").df().set_index("trigger_id")
+    for r in mw8.itertuples():
+        if isinstance(r.known_before, str) and (int(R8.loc[r.known_before, "a_sold_trig"]), int(R8.loc[r.known_before, "c_unsold_trig"])) != (
+                r.h_a_sold_trig, r.h_c_unsold_trig):
+            probs.append("held-out winner %s differs from the replication row %s" % (r.cell_id, r.known_before))
+    # (d) sweep_grid.csv is the table, with blank lift / odds ratio / z where no primary building (or every one) triggers
+    csv8 = pd.read_csv(os.path.join(HERE, "sweep_grid.csv"))
+    exp8 = sg.copy()
+    deg = (exp8.n_triggered == 0) | (exp8.n_triggered == exp8.a_sold_trig + exp8.b_sold_not + exp8.c_unsold_trig + exp8.d_unsold_not)
+    exp8.loc[deg, SW_BLANK] = np.nan
+    if list(csv8.columns) != list(exp8.columns) or len(csv8) != len(exp8):
+        probs.append("sweep_grid.csv shape")
+    else:
+        for col in exp8.columns:
+            for x, y in zip(csv8[col], exp8[col]):
+                if pd.isna(y) if not isinstance(y, str) else False:
+                    ok_ = pd.isna(x)
+                elif isinstance(y, (str, bool, np.bool_)):
+                    ok_ = str(x) == str(y)
+                else:
+                    ok_ = not pd.isna(x) and close(x, y)
+                if not ok_:
+                    probs.append("sweep_grid.csv %s" % col)
+                    break
+    # (e) the facts the text states
+    G = mine8.set_index("cell_id")
+    el8 = mine8[mine8.eligible]
+    elA8 = el8[el8.axis == "A"]
+    A8, B8 = mw8.set_index("axis").loc["A"], mw8.set_index("axis").loc["B2"]
+    curve = [(k, G.loc["A2:sum>=%d" % k]) for k in SW_KS]
+    lowA = elA8.sort_values(["z", "grid_order"]).iloc[0]
+    neg8 = el8[el8.z < 0].sort_values("z").iloc[0]
+    bands8 = el8[el8.family.isin(["refi_all", "refi_mtge"])]
+    beat8 = bands8[bands8.p_familywise < 0.05]
+    lh8, an8, sa8, s38, s28 = G.loc["B2c:15y"], G.loc["B2d:refi AND NOT hold"], G.loc["A5:composite k=3"], G.loc["A2:sum>=3"], G.loc["A4:sources>=2"]
+    top8 = el8.sort_values(["lift", "z"], ascending=[False, False]).iloc[0]
+    facts = {
+        "winners are the sum >= 3 and the 4-10 year wall": (A8.cell_id, B8.cell_id) == ("A2:sum>=3", "B2a:[4,10]"),
+        "both held-out verdicts FAIL (KILL)": (mw8.verdict == "FAIL (KILL)").all(),
+        "A does not beat the search, B2 does": A8.p_familywise >= 0.05 and B8.p_familywise < 0.05,
+        "the sum peaks at 3 (lift and z)": max(curve, key=lambda kr: kr[1].lift)[0] == 3 and max(curve, key=lambda kr: kr[1].z)[0] == 3,
+        "no eligible Axis A cell below 1.00x; ECB Class 1 >= 1 lowest": (elA8.z >= 0).all() and (elA8.lift >= 1 - TOL).all() and lowA.name is not None and lowA.cell_id == "A1:E1>=1",
+        "long hold is the most negative cell and beats the search": neg8.cell_id == "B2c:15y" and neg8.p_familywise < 0.05,
+        "bands that beat the search reach back 10+ years, none ending at 7 or 8": all(int(x.split(",")[1].rstrip("]")) >= 10 for x in beat8.cell_id),
+        "refi AND NOT hold has the top lift and ranks below the wall on z": top8.cell_id == "B2d:refi AND NOT hold" and an8.z < B8.p_z,
+        "the mirror of long hold outranks the wall on z": -lh8.z > B8.p_z,
+        "DOB never fires in the primary sample": int((gP.D > 0).sum()) == 0,
+        "at least 2 sources = ECB and HPD C both present (primary)": (rules["A4:sources>=2"](gP) == ((gP.E > 0) & (gP.H > 0)).to_numpy()).all(),
+        "signal_A = the sum plus buildings with a Class 1 / DOB filing": sa8.n_triggered > s38.n_triggered and sa8.lift < s38.lift,
+    }
+    probs += ["text claim fails: %s" % k for k, v in facts.items() if not v]
+    # (f) the brief and the HTML quote these numbers
+    hold_h = stats2x2(*counts(gH, fHs.sort_values("bbl").long_hold.astype(bool).to_numpy()))
+    c1_h = stats2x2(*counts(gH, (fHs.sort_values("bbl").ecb_class1_swo_win >= 1).to_numpy()))
+    refi_h = stats2x2(*counts(gH, fHs.sort_values("bbl").refi_wall.astype(bool).to_numpy()))
+    mir_p = (lh8.b_sold_not / lh8.n_sold) / (lh8.d_unsold_not / lh8.n_unsold)
+    mir_h = (hold_h["b_sold_not"] / hold_h["n_sold"]) / (hold_h["d_unsold_not"] / hold_h["n_unsold"])
+    dob8 = con.execute("SELECT count(*), min(signal_date), max(signal_date) FROM viol_dob_haz_mn").fetchone()
+    n_cur8 = int(mine8.current_rule.notna().sum())
+    parts = ["%sx at %d%s" % (x2(r.lift), k, " filing" if i == 0 else "") for i, (k, r) in enumerate(curve)]
+    curve_txt = ", ".join(parts[:-1]) + " and " + parts[-1]
+    win_rows = ["| %s | %s | %d/%d vs %d/%d, %sx [%s, %s], p %s, family-wise p %s | %d/%d vs %d/%d, %sx [%s, %s], p %s, Holm p %s | **%s** |" % (
+        SW_AXIS[w.axis], w.label, w.p_a_sold_trig, w.p_n_sold, w.p_c_unsold_trig, w.p_n_unsold, x2(w.p_lift), x2(w.p_lift_ci_lo),
+        x2(w.p_lift_ci_hi), p4(w.p_fisher_p), p4(w.p_familywise), w.h_a_sold_trig, w.h_n_sold, w.h_c_unsold_trig, w.h_n_unsold,
+        x2(w.h_lift), x2(w.h_lift_ci_lo), x2(w.h_lift_ci_hi), p4(w.h_fisher_p), p4(w.h_holm_p), w.verdict) for w in mw8.itertuples()]
+    shown = sw_shown(mine8)
+    cell_rows = ["| %s | %s | %d/%d vs %d/%d | %sx [%s, %s] | %s | %s |" % (
+        SW_AXIS[r["axis"]], sw_label(r), r["a_sold_trig"], r["n_sold"], r["c_unsold_trig"], r["n_unsold"], x2(r["lift"]),
+        x2(r["lift_ci_lo"]), x2(r["lift_ci_hi"]), p4(r["fisher_p"]), p4(r["p_familywise"])) for _, r in shown.iterrows()]
+    sentences = [
+        "of %d rules tried on the primary sample (%d of them the pre-registered ones), the strongest for each axis is one the "
+        "pre-registration already used: %s (the sum part of `signal_A`) for Axis A and %s (the refinancing wall) for Axis B2. On "
+        "the held-out sales they read %sx and %sx, so both FAIL (KILL) under the kill-test rule, and the Axis A peak at 3 filings "
+        "does not beat the search (family-wise p %s)." % (len(mine8), n_cur8, A8.label, B8.label, x2(A8.h_lift), x2(B8.h_lift),
+                                                         p4(A8.p_familywise)),
+        "The refinancing wall without long hold reads %sx on the primary sample and is untested" % x2(an8.lift),
+        "It tried %d rules on the primary sample, %d of them the pre-registered ones. Axis A, %d rules:" % (
+            len(mine8), n_cur8, int((mine8.axis == "A").sum())),
+        "Axis B2, %d rules:" % int((mine8.axis == "B2").sum()),
+        "The strongest positive rule per axis was then tested once on the %d held-out sales." % A8.h_n_sold,
+        "the sum ECB + DOB hazardous + HPD Class C reads %s. Three is the peak, but the peak does not beat the search: "
+        "family-wise p %s, so about 1 in %d label shuffles produce an Axis A rule at least this strong. On the held-out sales it "
+        "reads %sx (p %s), below the 1.5x floor. It is the existing `%s` row, so this held-out number was in the brief before "
+        "the sweep." % (curve_txt, p4(A8.p_familywise), int(round(1 / A8.p_familywise)), x2(A8.h_lift), p4(A8.h_fisher_p), A8.known_before),
+        "no Axis A rule points the wrong way; the lowest is %s at %sx (%d/%d vs %d/%d). What association there is sits in HPD "
+        "Class C (%sx at 1 filing, %sx at 5); ECB filings of any class read %sx at 1. The Class 1 / stop-work prong of `signal_A` "
+        "adds %d buildings (%d sales, %d controls) to the sum, which is why `signal_A` (%sx) reads below the sum alone (%sx). On "
+        "the held-out sales ECB Class 1 / stop work >= 1 read %sx (replication above), so it stays a lead to test." % (
+            lowA.label, x2(lowA.lift), lowA.a_sold_trig, lowA.n_sold, lowA.c_unsold_trig, lowA.n_unsold, x2(G.loc["A1:H>=1"].lift),
+            x2(G.loc["A1:H>=5"].lift), x2(G.loc["A1:E>=1"].lift), sa8.n_triggered - s38.n_triggered, sa8.a_sold_trig - s38.a_sold_trig,
+            sa8.c_unsold_trig - s38.c_unsold_trig, x2(sa8.lift), x2(s38.lift), x2(c1_h["lift"])),
+        "DOB hazardous-type violations are rare (%s in Manhattan from %s to %s) and none of the %d primary buildings had one in "
+        "its window. ECB x HPD Class C, i.e. filings from both, reads %sx on %d buildings (with DOB absent, the buildings of the "
+        "\"at least 2 sources\" rule), below the sum's %sx." % (
+            "{:,}".format(dob8[0]), D(dob8[1]), D(dob8[2]), len(gP), x2(s28.lift), s28.n_triggered, x2(s38.lift)),
+        "and it beats the search (family-wise p %s). %d of the %d refinancing bands do; each of them reaches back 10 or 12 years, "
+        "and no band ending at 7 or 8 years does. On the held-out sales the wall reads %sx (p %s): a real but modest association, "
+        "below the 1.5x floor. It is the existing `%s` row" % (
+            p4(B8.p_familywise), len(beat8), len(bands8), x2(B8.h_lift), p4(B8.h_fisher_p), B8.known_before),
+        "no $1M+ deed in the 15 years before reads %sx (%d/%d vs %d/%d, family-wise p %s), and %sx on the held-out sales "
+        "(replication above). Its mirror image, a $1M+ deed within the 15 years before, reads %sx (%d/%d vs %d/%d), as strong as "
+        "the refinancing wall on the primary sample (z %.2f against %.2f). The mirror was not a rule of its own in the grid, so "
+        "it was not tested; from the held-out counts already above (%d/%d vs %d/%d for long hold) it reads %sx there, below the "
+        "1.5x floor." % (
+            x2(lh8.lift), lh8.a_sold_trig, lh8.n_sold, lh8.c_unsold_trig, lh8.n_unsold, p4(lh8.p_familywise), x2(hold_h["lift"]),
+            x2(mir_p), lh8.b_sold_not, lh8.n_sold, lh8.d_unsold_not, lh8.n_unsold, -lh8.z, B8.p_z, hold_h["a_sold_trig"],
+            hold_h["n_sold"], hold_h["c_unsold_trig"], hold_h["n_unsold"], x2(mir_h)),
+        "B2 as registered (refinancing OR long hold) reads %sx because it joins a positive and a negative piece. The refinancing "
+        "wall without long hold (refinancing 4-10 years ago AND a $1M+ deed within 15 years) reads %sx (%d/%d vs %d/%d, "
+        "family-wise p %s), the highest lift of any eligible rule. It ranks below the wall on z (%.2f against %.2f), so it was "
+        "not the pick and was not tested. Both of its parts have already been read on the held-out sales (%sx and %sx)" % (
+            x2(G.loc["B2d:refi OR hold"].lift), x2(an8.lift), an8.a_sold_trig, an8.n_sold, an8.c_unsold_trig, an8.n_unsold,
+            p4(an8.p_familywise), an8.z, B8.p_z, x2(refi_h["lift"]), x2(hold_h["lift"])),
+        "for the %d rules that no primary building triggers, their lift, odds ratio and z are left blank there." % int(deg.sum()),
+    ]
+    miss8 += ["brief: " + x[:70] for x in win_rows + cell_rows + sentences if x not in brief]
+    html_cells = []
+    for w in mw8.itertuples():
+        html_cells += [w.label, "%d/%d vs %d/%d, %sx [%s, %s], p %s, family-wise p %s" % (
+            w.p_a_sold_trig, w.p_n_sold, w.p_c_unsold_trig, w.p_n_unsold, x2(w.p_lift), x2(w.p_lift_ci_lo), x2(w.p_lift_ci_hi),
+            p4(w.p_fisher_p), p4(w.p_familywise)), "%d/%d vs %d/%d, %sx [%s, %s], p %s, Holm p %s" % (
+            w.h_a_sold_trig, w.h_n_sold, w.h_c_unsold_trig, w.h_n_unsold, x2(w.h_lift), x2(w.h_lift_ci_lo), x2(w.h_lift_ci_hi),
+            p4(w.h_fisher_p), p4(w.h_holm_p))]
+    for _, r in shown.iterrows():
+        html_cells += [sw_label(r).replace("`", ""), "%d/%d vs %d/%d" % (r["a_sold_trig"], r["n_sold"], r["c_unsold_trig"], r["n_unsold"]),
+                       "%sx [%s, %s]" % (x2(r["lift"]), x2(r["lift_ci_lo"]), x2(r["lift_ci_hi"])), p4(r["fisher_p"]), p4(r["p_familywise"])]
+    miss8 += ["html cell " + c_ for c_ in html_cells if '">%s</td>' % html.escape(c_) not in report]
+    html_txt = ("Long hold does (%sx, family-wise p %s); its mirror, a $1M+ deed within 15 years, reads %sx on the primary sample "
+                "and %sx on the held-out counts. The refinancing wall without long hold reads %sx (%d/%d vs %d/%d) and is "
+                "untested." % (x2(lh8.lift), p4(lh8.p_familywise), x2(mir_p), x2(mir_h), x2(an8.lift), an8.a_sold_trig, an8.n_sold,
+                               an8.c_unsold_trig, an8.n_unsold))
+    if "<h2>Post-hoc sweep of cut points, signs and combining rules</h2>" not in report or html.escape(html_txt) not in report:
+        miss8.append("html card text")
+    check("4.8", "post-hoc sweep recomputed (75 cells, 10,000 shuffles, one held-out test per axis)", not probs and not miss8,
+          ("all %d cells of sweep_grid (counts, lift + CI, odds ratio + CI, Fisher p, z, labels, eligibility) recompute from the "
+           "features checked in 4.1 and the ACRIS rebuild of 2.6; the %d cells that repeat a pre-registered rule equal it on both "
+           "samples; the family-wise p of all %d eligible cells recomputes from %s label shuffles (maxT per axis); the winners "
+           "(%s) and their one held-out test (counts, lift + CI, p, verdict, Holm, known row) recompute and match the "
+           "replication rows they repeat; sweep_grid.csv is the table with %d all-zero cells blanked; the %d claims the text "
+           "makes hold, and the brief and the HTML quote these numbers" % (
+               len(mine8), len(SW_CURRENT), int(mine8.eligible.sum()), "{:,}".format(SW_PERM),
+               "; ".join("%s %s, %sx held out, %s" % (w.axis, w.cell_id, x2(w.h_lift), w.verdict) for w in mw8.itertuples()),
+               int(deg.sum()), len(facts)))
+          if not (probs or miss8) else "; ".join(probs + ["missing: %s" % m for m in miss8])[:700])
 
     # ================================================================ 5. CRM handoff file
     tbl = con.execute("SELECT * FROM crm_handoff").df()

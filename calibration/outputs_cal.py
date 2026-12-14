@@ -1,5 +1,5 @@
 """Deliverables: CALIBRATION_BRIEF.md, calibration_report.html, historical_calibration_results.csv,
-live_watchlist.csv, calibration_stats.csv. Every number is read from calibration.duckdb.
+live_watchlist.csv, calibration_stats.csv, sweep_grid.csv. Every number is read from calibration.duckdb.
 
     python3 outputs_cal.py                      # write deliverables (verify section left as a placeholder)
     python3 outputs_cal.py --paste-verify FILE  # paste verify_calibration.py's output into the brief
@@ -145,6 +145,15 @@ def build(con):
     d["ctrl_fail"] = con.execute(
         "SELECT count(DISTINCT bbl) FROM (SELECT bbl FROM control_verification_failures UNION ALL "
         "SELECT bbl FROM control_verification_failures_offices)").fetchone()[0]
+    # post-hoc sweep (PREREGISTRATION.md Addendum B)
+    d["sweep"] = q(con, "SELECT * FROM sweep_grid ORDER BY grid_order")
+    d["sweep_w"] = q(con, "SELECT * FROM sweep_winners ORDER BY axis")
+    d["dobhaz"] = con.execute("SELECT count(*), min(signal_date), max(signal_date) FROM viol_dob_haz_mn").fetchone()
+    d["d_primary"] = con.execute("SELECT count(*) FROM features WHERE dob_haz_viol_win > 0").fetchone()[0]
+    import subprocess
+    d["sweep_commit"] = (subprocess.run(["git", "log", "--reverse", "--format=%h", "-S## Addendum B", "--",
+                                         "PREREGISTRATION.md"], cwd=HERE, capture_output=True, text=True).stdout.split()
+                         or ["(uncommitted)"])[0]
     from http_cal import ledger_count
     d["ledger"] = ledger_count()
     return d
@@ -265,6 +274,225 @@ def office_verdict_text(O):
             r.verdict_before, x2(r.lift_after), r.verdict_after) for r in v.itertuples()))
 
 
+SWEEP_AXIS = {"A": "Axis A", "B2": "Axis B2"}
+
+
+def sweep_label(r):
+    return "%s%s" % (r["label"], " (current: `%s`)" % r["current_rule"] if isinstance(r["current_rule"], str) else "")
+
+
+def sweep_cell_row(r):
+    """One row of the sweep's best-cells table (mirrored in verify_calibration.py)."""
+    return "| %s | %s | %d/%d vs %d/%d | %sx [%s, %s] | %s | %s |" % (
+        SWEEP_AXIS[r["axis"]], sweep_label(r), r["a_sold_trig"], r["a_sold_trig"] + r["b_sold_not"], r["c_unsold_trig"],
+        r["c_unsold_trig"] + r["d_unsold_not"], x2(r["lift"]), x2(r["lift_ci_lo"]), x2(r["lift_ci_hi"]), p4(r["fisher_p"]),
+        p4(r["p_familywise"]))
+
+
+def sweep_winner_row(w):
+    """One row of the sweep's held-out table (mirrored in verify_calibration.py)."""
+    return "| %s | %s | %d/%d vs %d/%d, %sx [%s, %s], p %s, family-wise p %s | %d/%d vs %d/%d, %sx [%s, %s], p %s, Holm p %s | **%s** |" % (
+        SWEEP_AXIS[w["axis"]], w["label"], w["p_a_sold_trig"], w["p_n_sold"], w["p_c_unsold_trig"], w["p_n_unsold"], x2(w["p_lift"]),
+        x2(w["p_lift_ci_lo"]), x2(w["p_lift_ci_hi"]), p4(w["p_fisher_p"]), p4(w["p_familywise"]), w["h_a_sold_trig"], w["h_n_sold"],
+        w["h_c_unsold_trig"], w["h_n_unsold"], x2(w["h_lift"]), x2(w["h_lift_ci_lo"]), x2(w["h_lift_ci_hi"]), p4(w["h_fisher_p"]),
+        p4(w["h_holm_p"]), w["verdict"])
+
+
+def sweep_shown(g):
+    """Cells the brief lists: per axis the 5 strongest positive cells, then the 2 strongest negative ones."""
+    el = g[g.eligible.astype(bool)]
+    out = []
+    for ax in ("A", "B2"):
+        e = el[el.axis == ax]
+        out.append(e[e.z > 0].sort_values(["z", "n_triggered", "grid_order"], ascending=[False, False, True]).head(5))
+        out.append(e[e.z < 0].sort_values(["z", "n_triggered", "grid_order"], ascending=[True, False, True]).head(2))
+    return pd.concat(out)
+
+
+SWEEP_BLANK = ["lift", "lift_ci_lo", "lift_ci_hi", "odds_ratio", "or_ci_lo", "or_ci_hi", "z"]
+
+
+def sweep_csv(g):
+    """sweep_grid as written to sweep_grid.csv: a rule that no primary building triggers gets a blank lift, odds ratio
+    and z (the +0.5 correction would print a number with no meaning). Mirrored in verify_calibration.py."""
+    out = g.copy()
+    n = out.a_sold_trig + out.b_sold_not + out.c_unsold_trig + out.d_unsold_not
+    out.loc[(out.n_triggered == 0) | (out.n_triggered == n), SWEEP_BLANK] = float("nan")
+    return out
+
+
+def need(ok, what):
+    if not ok:
+        raise RuntimeError("sweep text no longer matches the data: %s" % what)
+
+
+def sweep_facts(d):
+    """Every number the sweep text quotes. The prose states facts (which rule won, which sign beats the search);
+    each is checked here, so a different result stops the build instead of printing a wrong sentence."""
+    g, w = d["sweep"], d["sweep_w"].set_index("axis")
+    c = g.set_index("cell_id")
+    el = g[g.eligible.astype(bool)]
+    elA = el[el.axis == "A"]
+    R = d["repl"].set_index("trigger_id")
+    neg = el[el.z < 0].sort_values("z").iloc[0]
+    lowA = elA.sort_values(["z", "grid_order"]).iloc[0]
+    top_lift = el.sort_values(["lift", "z"], ascending=[False, False]).iloc[0]
+    bands = el[el.family.isin(["refi_all", "refi_mtge"])]
+    beat = bands[bands.p_familywise < 0.05]
+    band_hi = lambda cid: int(cid.split(",")[1].rstrip("]"))
+    curve = [(k, c.loc["A2:sum>=%d" % k]) for k in (1, 2, 3, 5, 10)]
+    lh, an, sa, s3 = c.loc["B2c:15y"], c.loc["B2d:refi AND NOT hold"], c.loc["A5:composite k=3"], c.loc["A2:sum>=3"]
+    hr = R.loc["B2_hold"]
+    mir_h = ((hr.n_sold - hr.a_sold_trig) / hr.n_sold) / ((hr.n_unsold - hr.c_unsold_trig) / hr.n_unsold)
+    mir_p = (lh.b_sold_not / (lh.a_sold_trig + lh.b_sold_not)) / (lh.d_unsold_not / (lh.c_unsold_trig + lh.d_unsold_not))
+    X = {"g": g, "w": w, "c": c, "n": len(g), "n_a": int((g.axis == "A").sum()), "n_b": int((g.axis == "B2").sum()),
+         "n_cur": int(g.current_rule.notna().sum()), "n_blank": int((g.n_triggered == 0).sum()),
+         "neg": neg, "lowA": lowA, "top_lift": top_lift, "n_beat": len(beat), "n_bands": len(bands), "curve": curve,
+         "lh": lh, "an": an, "sa": sa, "s3": s3, "hold_h": hr, "mir_h": mir_h, "mir_p": mir_p,
+         "c1_h": R.loc["A_c1", "lift"], "refi_h": R.loc["B2_refi", "lift"],
+         "commit": d["sweep_commit"], "dob": d["dobhaz"], "d_primary": int(d["d_primary"]), "n_primary": len(d["features"])}
+    A, B = w.loc["A"], w.loc["B2"]
+    need(set(w.index) == {"A", "B2"} and A.cell_id == "A2:sum>=3" and B.cell_id == "B2a:[4,10]", "winners")
+    need((w.verdict == "FAIL (KILL)").all() and A.p_familywise >= 0.05 and B.p_familywise < 0.05, "held-out verdicts / search")
+    need(A.known_before == "A_sev3" and B.known_before == "B2_refi" and X["n_cur"] == 8, "known rows")
+    need(max(curve, key=lambda kr: kr[1].z)[0] == 3, "sum peaks at 3")
+    need((elA.z >= 0).all() and lowA.cell_id == "A1:E1>=1", "no wrong-signed Axis A rule")
+    need(neg.cell_id == "B2c:15y" and neg.p_familywise < 0.05, "long hold is the strongest negative rule")
+    need(top_lift.cell_id == "B2d:refi AND NOT hold" and an.z < B.p_z and an.p_familywise < 0.05, "refi AND NOT hold")
+    need(-lh.z > B.p_z, "mirror of long hold outranks the wall on z")
+    need(all(band_hi(x) >= 10 for x in beat.cell_id), "bands that beat the search all reach back 10+ years")
+    need(X["d_primary"] == 0 and c.loc["A4:sources>=3", "n_triggered"] == 0, "DOB hazardous never fires in the primary sample")
+    need(sa.n_triggered - s3.n_triggered > 0, "signal_A adds buildings to the sum")
+    return X
+
+
+def sweep_md(d):
+    X = sweep_facts(d)
+    w, c = X["w"], X["c"]
+    A, B, lh, an, lowA, sa, s3 = w.loc["A"], w.loc["B2"], X["lh"], X["an"], X["lowA"], X["sa"], X["s3"]
+    H = lambda cid: c.loc[cid]
+    L = ["### Post-hoc sweep of cut points, signs and combining rules (Addendum B)", "",
+         "None of the cut points came from data or from a primary source: the Axis A rule, the 4-10 year refinancing wall, "
+         "the $1M floor and the window come from the spec (the Axis A rule was its example), and the 15-year long hold was "
+         "chosen at pre-registration. Addendum B was committed in %s before the grid was run on the real sold / unsold labels "
+         "(one table of the Axis A sum by cohort had been looked at while answering the question; the addendum lists it). It "
+         "tried %d rules on the primary sample, %d of them the pre-registered ones. Axis A, %d rules: each component alone at "
+         "1, 2, 3, 5 and 10 filings; the sum ECB (any class) + DOB hazardous + HPD Class C; the same sum with ECB Class 1 "
+         "only; filings from at least 2 or all 3 sources (the multiplicative form); and the current composite at other cut "
+         "points. Axis B2, %d rules: refinancing bands from 2-7 to 5-12 years, for any financing and for MTGE only; no $1M+ "
+         "deed in 3, 5, 10 or 15 years; and three ways of combining the refinancing wall with long hold. Each rule carries a "
+         "family-wise p from 10,000 shuffles of the sold / unsold labels: the share of shuffles in which some rule of the "
+         "same axis looks at least as strong. Below 0.05 a rule beats the search; above it, luck alone could produce a rule "
+         "this strong. The strongest positive rule per axis was then tested once on the %d held-out sales. Axis B1 was not "
+         "swept (38 linked sales). The pre-registered verdicts above are unchanged; everything here is post-hoc." % (
+             X["commit"], X["n"], X["n_cur"], X["n_a"], X["n_b"], int(A.h_n_sold)), ""]
+    L += ["**Result: the strongest rule for each axis is one the pre-registration already used, and on the held-out sales "
+          "neither passes the kill-test.**", ""]
+    L += ["| Axis | Strongest rule (picked on the primary sample) | Primary: SOLD vs UNSOLD triggered, lift [95% CI] | "
+          "Held-out: SOLD vs UNSOLD triggered, lift [95% CI], p and Holm p over the two tests | Kill-test on held-out |", "|---|---|---|---|---|"]
+    L += [sweep_winner_row(r) for _, r in d["sweep_w"].iterrows()]
+    L += [""]
+    L += [
+        "- **Why 3 for Axis A:** the sum ECB + DOB hazardous + HPD Class C reads %s. Three is the peak, but the peak does not "
+        "beat the search: family-wise p %s, so about 1 in %d label shuffles produce an Axis A rule at least this strong. On "
+        "the held-out sales it reads %sx (p %s), below the 1.5x floor. It is the existing `%s` row, so this held-out number "
+        "was in the brief before the sweep." % (
+            sweep_curve_text(X["curve"]),
+            p4(A.p_familywise), int(round(1 / A.p_familywise)), x2(A.h_lift), p4(A.h_fisher_p), A.known_before),
+        "- **Axis A signs:** no Axis A rule points the wrong way; the lowest is %s at %sx (%d/150 vs %d/200). What association "
+        "there is sits in HPD Class C (%sx at 1 filing, %sx at 5); ECB filings of any class read %sx at 1. The Class 1 / stop-work "
+        "prong of `signal_A` adds %d buildings (%d sales, %d controls) to the sum, which is why `signal_A` (%sx) reads below "
+        "the sum alone (%sx). On the held-out sales ECB Class 1 / stop work >= 1 read %sx (replication above), so it stays "
+        "a lead to test." % (
+            lowA.label, x2(lowA.lift), int(lowA.a_sold_trig), int(lowA.c_unsold_trig), x2(H("A1:H>=1").lift),
+            x2(H("A1:H>=5").lift), x2(H("A1:E>=1").lift), int(sa.n_triggered - s3.n_triggered),
+            int(sa.a_sold_trig - s3.a_sold_trig), int(sa.c_unsold_trig - s3.c_unsold_trig), x2(sa.lift), x2(s3.lift), x2(X["c1_h"])),
+        "- **Sum vs. product:** a product of counts fires only when every source in it has a filing. ECB x DOB x HPD never "
+        "fires in the primary sample: DOB hazardous-type violations are rare (%s in Manhattan from %s to %s) and none of the "
+        "%d primary buildings had one in its window. ECB x HPD Class C, i.e. filings from both, reads %sx on %d buildings (with "
+        "DOB absent, the buildings of the \"at least 2 sources\" rule), below the sum's %sx. The sum is the stronger form "
+        "here, though neither passes." % (
+            "{:,}".format(X["dob"][0]), pd.to_datetime(X["dob"][1]).date(), pd.to_datetime(X["dob"][2]).date(), X["n_primary"],
+            x2(H("A4:sources>=2").lift), int(H("A4:sources>=2").n_triggered), x2(s3.lift)),
+        "- **Axis B2 cut points:** the strongest rule is the current refinancing wall (last financing of any type 4-10 years "
+        "before), and it beats the search (family-wise p %s). %d of the %d refinancing bands do; each of them reaches back 10 "
+        "or 12 years, and no band ending at 7 or 8 years does. On the held-out sales the wall reads %sx (p %s): a real but "
+        "modest association, below the 1.5x floor. It is the existing `%s` row, so this held-out number was in the brief "
+        "before the sweep." % (p4(B.p_familywise), X["n_beat"], X["n_bands"], x2(B.h_lift), p4(B.h_fisher_p), B.known_before),
+        "- **Axis B2 signs:** long hold points the wrong way, by more than the search explains: no $1M+ deed in the 15 years "
+        "before reads %sx (%d/150 vs %d/200, family-wise p %s), and %sx on the held-out sales (replication above). Its "
+        "mirror image, a $1M+ deed within the 15 years before, reads %sx (%d/150 vs %d/200), as strong as the refinancing "
+        "wall on the primary sample (z %s against %s). The mirror was not a rule of its own in the grid, so it was not "
+        "tested; from the held-out counts already above (%d/%d vs %d/%d for long hold) it reads %sx there, below the 1.5x "
+        "floor." % (
+            x2(lh.lift), int(lh.a_sold_trig), int(lh.c_unsold_trig), p4(lh.p_familywise), x2(X["hold_h"].lift), x2(X["mir_p"]),
+            int(lh.b_sold_not), int(lh.d_unsold_not), "%.2f" % -lh.z, "%.2f" % B.p_z, int(X["hold_h"].a_sold_trig),
+            int(X["hold_h"].n_sold), int(X["hold_h"].c_unsold_trig), int(X["hold_h"].n_unsold), x2(X["mir_h"])),
+        "- **Combining rules:** B2 as registered (refinancing OR long hold) reads %sx because it joins a positive and a "
+        "negative piece. The refinancing wall without long hold (refinancing 4-10 years ago AND a $1M+ deed within 15 years) "
+        "reads %sx (%d/150 vs %d/200, family-wise p %s), the highest lift of any eligible rule. It ranks below the wall on z "
+        "(%s against %s), so it was not the pick and was not tested. Both of its parts have already been read on the "
+        "held-out sales (%sx and %sx), so a clean test needs a fresh sample of sales outside this frame." % (
+            x2(H("B2d:refi OR hold").lift), x2(an.lift), int(an.a_sold_trig), int(an.c_unsold_trig), p4(an.p_familywise),
+            "%.2f" % an.z, "%.2f" % B.p_z, x2(X["refi_h"]), x2(X["hold_h"].lift)),
+        ""]
+    L += ["The five strongest positive rules per axis, then the two strongest negative ones where any exist (eligible rules "
+          "only: at least 10 buildings triggered and 10 not; family-wise p over the axis's grid). No eligible Axis A rule has "
+          "a negative z. \"All filings\" in a rule's name means ECB + DOB hazardous + HPD C. Every rule is in "
+          "`sweep_grid.csv`; for the %d rules that no primary building triggers, their lift, odds ratio and z are left "
+          "blank there." % X["n_blank"], "",
+          "| Axis | Rule | SOLD vs UNSOLD triggered | Lift [95% CI] | Fisher p | Family-wise p |", "|---|---|---|---|---|---|"]
+    L += [sweep_cell_row(r) for _, r in sweep_shown(d["sweep"]).iterrows()]
+    L += [""]
+    return L
+
+
+def sweep_curve_text(curve):
+    """'1.19x at 1 filing, 1.42x at 2, ... and 1.50x at 10' (mirrored in verify_calibration.py)."""
+    parts = ["%sx at %d%s" % (x2(r.lift), k, " filing" if i == 0 else "") for i, (k, r) in enumerate(curve)]
+    return ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def sweep_html(d):
+    """Post-hoc sweep card: the held-out test of the winners and the strongest rules."""
+    X = sweep_facts(d)
+    w = d["sweep_w"].copy()
+    A = X["w"].loc["A"]
+    w["axis_f"] = w.axis.map(SWEEP_AXIS)
+    w["prim_f"] = ["%d/%d vs %d/%d, %sx [%s, %s], p %s, family-wise p %s" % (
+        r.p_a_sold_trig, r.p_n_sold, r.p_c_unsold_trig, r.p_n_unsold, x2(r.p_lift), x2(r.p_lift_ci_lo), x2(r.p_lift_ci_hi),
+        p4(r.p_fisher_p), p4(r.p_familywise)) for r in w.itertuples()]
+    w["held_f"] = ["%d/%d vs %d/%d, %sx [%s, %s], p %s, Holm p %s" % (
+        r.h_a_sold_trig, r.h_n_sold, r.h_c_unsold_trig, r.h_n_unsold, x2(r.h_lift), x2(r.h_lift_ci_lo), x2(r.h_lift_ci_hi),
+        p4(r.h_fisher_p), p4(r.h_holm_p)) for r in w.itertuples()]
+    sh = sweep_shown(d["sweep"]).copy()
+    sh["axis_f"] = sh.axis.map(SWEEP_AXIS)
+    sh["cell_f"] = [sweep_label(r).replace("`", "") for _, r in sh.iterrows()]
+    sh["counts_f"] = ["%d/%d vs %d/%d" % (r.a_sold_trig, r.a_sold_trig + r.b_sold_not, r.c_unsold_trig, r.c_unsold_trig + r.d_unsold_not)
+                      for r in sh.itertuples()]
+    sh["lift_f"] = ["%sx [%s, %s]" % (x2(r.lift), x2(r.lift_ci_lo), x2(r.lift_ci_hi)) for r in sh.itertuples()]
+    sh["p_f"], sh["pfw_f"] = sh.fisher_p.map(p4), sh.p_familywise.map(p4)
+    return "".join([
+        "<h2>Post-hoc sweep of cut points, signs and combining rules</h2><div class=\"card\">",
+        "<p><b>Labeled post-hoc; no verdict changes.</b> %d rules (%d of them the pre-registered ones; %d for Axis A, %d for "
+        "Axis B2) were tried on the primary sample, each with a family-wise p from 10,000 label shuffles, and the strongest "
+        "positive rule per axis was tested once on the held-out sales (design committed in %s before the grid was run on the "
+        "real labels).</p>" % (X["n"], X["n_cur"], X["n_a"], X["n_b"], html.escape(X["commit"])),
+        table_html(w, [("axis_f", "Axis"), ("label", "Strongest rule"), ("prim_f", "Primary sample"), ("held_f", "Held-out sales"),
+                       ("__verdict", "Kill-test on held-out")]),
+        "<p>The strongest rule for each axis is one the pre-registration already used, and neither passes on the held-out "
+        "sales; the Axis A "
+        "peak at 3 filings does not beat the search (family-wise p %s). No Axis A rule points the wrong way. Long hold does "
+        "(%sx, family-wise p %s); its mirror, a $1M+ deed within 15 years, reads %sx on the primary sample and %sx on the held-out counts. The "
+        "refinancing wall without long hold reads %sx (%d/150 vs %d/200) and is untested.</p>" % (
+            p4(A.p_familywise), x2(X["lh"].lift), p4(X["lh"].p_familywise), x2(X["mir_p"]), x2(X["mir_h"]), x2(X["an"].lift),
+            int(X["an"].a_sold_trig), int(X["an"].c_unsold_trig)),
+        table_html(sh, [("axis_f", "Axis"), ("cell_f", "Rule"), ("counts_f", "SOLD vs UNSOLD triggered"), ("lift_f", "Lift [95% CI]"),
+                        ("p_f", "Fisher p"), ("pfw_f", "Family-wise p")], num=("p_f", "pfw_f")),
+        "<p class=\"note\">Family-wise p = the share of 10,000 label shuffles in which some rule of the same axis looks at "
+        "least as strong. \"All filings\" means ECB + DOB hazardous + HPD C. Every rule is in sweep_grid.csv.</p></div>"])
+
+
 def brief_md(d):
     s, r = d["stats"], d["repl"]
     P = s[s.tier == "primary"].set_index("trigger_id")
@@ -342,6 +570,17 @@ def brief_md(d):
           "another borough's recording office, and the first run read Manhattan's office only. With every office included, "
           "%s. Every number in this brief includes the correction; before-and-after values are in *Correction: documents "
           "filed under other ACRIS recording offices*, below the follow-up." % office_verdict_text(O), ""]
+    SX = sweep_facts(d)
+    W = SX["w"]
+    L += ["**Post-hoc sweep of cut points, signs and combining rules:** of %d rules tried on the primary sample (%d of them "
+          "the pre-registered ones), the strongest for each axis is one the pre-registration already used: %s (the sum part of "
+          "`signal_A`) for Axis A and %s (the refinancing wall) for Axis B2. "
+          "On the held-out sales they read %sx and %sx, so both FAIL (KILL) under the kill-test rule, and the Axis A peak at 3 "
+          "filings does not beat the search (family-wise p %s). No Axis A component points the wrong way; long hold does, by "
+          "more than the search explains. The refinancing wall without long hold reads %sx on the primary sample and is "
+          "untested; it needs a fresh sample. Details in *Post-hoc sweep*, below the follow-up." % (
+              SX["n"], SX["n_cur"], W.loc["A", "label"], W.loc["B2", "label"], x2(W.loc["A", "h_lift"]),
+              x2(W.loc["B2", "h_lift"]), p4(W.loc["A", "p_familywise"]), x2(SX["an"].lift)), ""]
 
     L += ["## Calibration results (pre-registered primary tests, then exploratory components)", "",
           "Primary sample: %d SOLD vs %d matched UNSOLD. \"linked\" = buildings whose HPD registration is valid at T0 "
@@ -444,6 +683,8 @@ def brief_md(d):
           "for the cohort build) and the other-office table added by the correction; neither says which buildings are "
           "siblings (see the note at the end of `PREREGISTRATION.md`)." % (
               F["pairs_agent_only"], F["pairs"]), ""]
+
+    L += sweep_md(d)
 
     gl = O["gap"]
     ho_, rf = O["hold_off"], O["refi_on"]
@@ -593,7 +834,9 @@ def brief_md(d):
               int(sib.loc["UNSOLD", "b1_with_sib"]), int(sib.loc["UNSOLD", "with_sib"]), F["bought"], F["n_deeds"]),
           "- **Some triggers could never pass.** The maximum possible lift is 1 / UNSOLD rate: %sx for B1 and %sx for B2, both "
           "under 2.5x. Long hold fires for most buildings because ACRIS deeds of $1M+ are searched only back to 2009 (a building "
-          "with none counts as long-held). Definitions came from the spec and were not changed after seeing results." % (
+          "with none counts as long-held). Definitions came from the spec, except the 15-year long-hold cut-off, which was "
+          "set at pre-registration; none was changed after seeing results. The post-hoc sweep (Addendum B) tries other cut "
+          "points and changes no verdict." % (
               x2(B1.max_attainable_lift), x2(B2.max_attainable_lift)),
           "- **Case-control assumptions.** The 2% annual turnover base rate is the spec's assumption, not measured here. Odds "
           "ratios approximate relative risk because sales are rare. Four primary tests: Holm-adjusted p-values are shown; "
@@ -1044,6 +1287,7 @@ def report_html(d):
                     num=("sold_rate_f", "unsold_rate_f", "fisher_p_f")),
          '<p class="note">Added after the primary verdicts with unchanged definitions; it cannot change a verdict.%s</p></div>' % cov_note,
          fu_html(d),
+         sweep_html(d),
          office_html(d),
          "<h2>Historical signal hits (strongest signal: Axis A)</h2><div class=\"card\">",
          table_html(spot, [("rank", "#"), ("address", "Address"), ("bbl", "BBL"), ("sale_date_t0", "Sale date"), ("price_f", "Price"),
@@ -1087,10 +1331,11 @@ def write_all():
     d["live"].to_csv(os.path.join(HERE, "live_watchlist.csv"), index=False)
     d["stats"].to_csv(os.path.join(HERE, "calibration_stats.csv"), index=False)
     d["crm"].to_csv(os.path.join(HERE, "crm_handoff.csv"), index=False)
+    sweep_csv(d["sweep"]).to_csv(os.path.join(HERE, "sweep_grid.csv"), index=False)
     open(os.path.join(HERE, "CRM_HANDOFF.md"), "w").write(crm_md(d))
     print("wrote CALIBRATION_BRIEF.md, calibration_report.html, historical_calibration_results.csv (%d rows), "
-          "live_watchlist.csv (%d rows), calibration_stats.csv, crm_handoff.csv (%d rows), CRM_HANDOFF.md"
-          % (len(f), len(d["live"]), len(d["crm"])))
+          "live_watchlist.csv (%d rows), calibration_stats.csv, crm_handoff.csv (%d rows), CRM_HANDOFF.md, sweep_grid.csv (%d rows)"
+          % (len(f), len(d["live"]), len(d["crm"]), len(d["sweep"])))
 
 
 def paste_verify(path):
