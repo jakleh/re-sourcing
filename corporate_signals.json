@@ -1,0 +1,113 @@
+{
+  "_about": "Layer 1 corporate context. Every fact below was read from the cited URL on 2026-12-14 (UTC) with a web search + page fetch. Paraphrases stay close to the source; short quotes are marked with quotation marks. Nothing here is inferred.",
+  "verified_on": "2026-12-14",
+  "chains": {
+    "SBUX": {
+      "name": "Starbucks",
+      "signals": [
+        {
+          "date": "2025-09-25",
+          "event": "Back to Starbucks restructuring: first North American closure wave",
+          "facts": [
+            "CEO Brian Niccol's letter says company-operated coffeehouses in North America will decline by about 1% in fiscal 2025 after openings and closures.",
+            "About 900 non-retail partner roles eliminated, plus many open positions closed.",
+            "The letter refers to \"our Back to Starbucks plan\".",
+            "Starbucks expected nearly 18,300 total locations (company-operated and licensed) across the U.S. and Canada at fiscal year-end.",
+            "NBC News reports the plan costs about $1 billion, disclosed in a securities filing.",
+            "AP (Sept 24, 2026) recaps the 2025 wave as 627 stores closed in North America and Europe, with 900 non-retail employees laid off."
+          ],
+          "sources": [
+            "https://about.starbucks.com/press/2025/message-from-brian-an-important-update/",
+            "https://www.sec.gov/Archives/edgar/data/829224/000082922425000067/exhibit991.htm",
+            "https://www.nbcnews.com/business/consumer/starbucks-layoffs-store-closures-rcna233647",
+            "https://www.pbs.org/newshour/economy/starbucks-to-shutter-250-stores-in-north-america-a-year-after-big-wave-of-closings"
+          ]
+        },
+        {
+          "date": "2026-09-24",
+          "event": "Second North American closure wave (about 250 coffeehouses)",
+          "facts": [
+            "COO Mike Grams' letter says Starbucks will close approximately 250 coffeehouses later that week.",
+            "That is about 1% of more than 18,000 North America coffeehouses.",
+            "Stated reasons: some locations cannot consistently deliver the intended customer and partner experience, or have no path to acceptable financial performance.",
+            "AP: closures announced Thursday Sept 24, 2026; the company did not say which stores or how many are in the U.S."
+          ],
+          "sources": [
+            "https://about.starbucks.com/?p=292261",
+            "https://www.pbs.org/newshour/economy/starbucks-to-shutter-250-stores-in-north-america-a-year-after-big-wave-of-closings"
+          ]
+        },
+        {
+          "date": "2026-09-27",
+          "event": "Store-level list: 7 Manhattan closures",
+          "facts": [
+            "The Sun Papers lists 25 NJ/PA/NY stores closing on or about Sunday Sept 27, 2026, part of the 250-store North American plan.",
+            "17 of those are in New York State; 7 are in Manhattan (addresses below, as printed).",
+            "Tribeca Citizen (Sept 25, 2026) separately reports the West Broadway and Chambers store, in the base of the Frederick Hotel, closing the next day."
+          ],
+          "sources": [
+            "https://thesunpapers.com/2026/09/27/starbucks-to-permanently-close-25-stores-across-new-jersey-pennsylvania-and-new/",
+            "https://tribecacitizen.com/2026/09/25/starbucks-at-west-broadway-and-chambers-will-close-tomorrow/"
+          ]
+        }
+      ],
+      "closed_manhattan_sept_2026": [
+        {"store_key": "C1", "address": "11 Penn Plaza", "as_printed": "11 Penn Plaza, W. 32nd St., New York, NY 10001", "zip": "10001", "house": "11", "street": "PENN PLAZA"},
+        {"store_key": "C2", "address": "15 Carlisle St", "as_printed": "15 Carlisle St., New York, NY 10006", "zip": "10006", "house": "15", "street": "CARLISLE STREET"},
+        {"store_key": "C3", "address": "50 Lexington Ave", "as_printed": "50 Lexington Ave., New York, NY 10010", "zip": "10010", "house": "50", "street": "LEXINGTON AVENUE"},
+        {"store_key": "C4", "address": "99 Wall St", "as_printed": "99 Wall St., New York, NY 10005", "zip": "10005", "house": "99", "street": "WALL STREET"},
+        {"store_key": "C5", "address": "100 William St", "as_printed": "100 William St., New York, NY 10038", "zip": "10038", "house": "100", "street": "WILLIAM STREET"},
+        {"store_key": "C6", "address": "125 Chambers St", "as_printed": "125 Chambers St., New York, NY 10007", "zip": "10007", "house": "125", "street": "CHAMBERS STREET"},
+        {"store_key": "C7", "address": "125 St. Marks Place", "as_printed": "125 St. Marks Place, New York, NY 10009", "zip": "10009", "house": "125", "street": "SAINT MARKS PLACE"}
+      ],
+      "closed_list_source": "https://thesunpapers.com/2026/09/27/starbucks-to-permanently-close-25-stores-across-new-jersey-pennsylvania-and-new/"
+    },
+    "CVS": {
+      "name": "CVS Health",
+      "signals": [
+        {
+          "date": "2026-11-04",
+          "event": "Announced split into two public companies",
+          "facts": [
+            "CVS Pharmacy would hold more than 9,000 drugstores, nearly 1,000 MinuteClinic clinics and mail order, led by Prem Shah.",
+            "The other company would hold Aetna (more than 26 million members), Caremark, Oak Street Health and Signify Health, led by David Joyner, temporarily under the CVS Health name.",
+            "Separation expected to complete in the first half of 2028, pending regulatory approvals.",
+            "Healthcare Dive notes the turnaround already cut $2 billion in costs and closed stores."
+          ],
+          "sources": [
+            "https://www.forbes.com/sites/brucejapsen/2026/11/04/cvs-health-to-split-into-two-companies-separating-benefits-from-drugstores/",
+            "https://www.healthcaredive.com/news/cvs-split-two-companies-strategic-about-face/873660/"
+          ]
+        },
+        {
+          "date": "2025-06-03",
+          "event": "Store rationalization: 271 closures planned for 2025",
+          "facts": [
+            "271 stores to close in 2025, per CVS Health's 2024 Annual Report.",
+            "Those come on top of 900 stores closed between November 2021 and December 2024.",
+            "Part of a multi-year opportunity, identified in August 2024, to deliver $2 billion in savings."
+          ],
+          "sources": [
+            "https://www.retailtouchpoints.com/news/cvs-plans-to-close-271-stores-in-2025-as-part-of-multi-year-savings-plan/152134/"
+          ]
+        },
+        {
+          "date": "2026-03-31",
+          "event": "Counter-signal: CVS returns to net openings",
+          "facts": [
+            "CVS plans approximately 60 store openings in 2026, after roughly 800 net closures across the preceding three years."
+          ],
+          "sources": [
+            "https://finance.yahoo.com/sectors/healthcare/articles/cvs-plans-roughly-60-store-092334180.html"
+          ]
+        }
+      ]
+    }
+  },
+  "data_sources": [
+    {"name": "NYC PLUTO (Primary Land Use Tax Lot Output)", "endpoint": "https://data.cityofnewyork.us/resource/64uk-42ks.json", "publisher": "NYC Department of City Planning via NYC Open Data"},
+    {"name": "DOHMH New York City Restaurant Inspection Results", "endpoint": "https://data.cityofnewyork.us/resource/43nn-pn8j.json", "publisher": "NYC DOHMH via NYC Open Data", "catalog": "https://catalog.data.gov/dataset/dohmh-new-york-city-restaurant-inspection-results", "catalog_notes": "Data.gov lists it as last updated 2026-12-08. Only restaurants in an active status on the record date are included; violations cover up to three years before the latest inspection; 1900-01-01 marks establishments not yet inspected."},
+    {"name": "NYS Retail Food Stores", "endpoint": "https://data.ny.gov/resource/9a8c-vfzj.json", "publisher": "NYS Department of Agriculture and Markets via data.ny.gov", "catalog": "https://catalog.data.gov/dataset/retail-food-stores", "catalog_notes": "Data.gov lists it as last updated 2026-10-14."},
+    {"name": "NYC GeoSearch v2", "endpoint": "https://geosearch.planninglabs.nyc/v2/search", "publisher": "NYC Planning Labs", "docs": "https://labs-geosearch-docs.netlify.app/docs"}
+  ]
+}

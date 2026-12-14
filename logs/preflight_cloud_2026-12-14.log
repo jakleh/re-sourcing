@@ -1,0 +1,17 @@
+# Step 0 network pre-flight, run from the cloud build container on 2026-12-14 ~04:20 UTC
+# Command: curl -sS -m 30 <url>
+=== https://data.cityofnewyork.us/resource/64uk-42ks.json?$limit=1
+curl: (56) CONNECT tunnel failed, response 403
+=== https://data.cityofnewyork.us/resource/43nn-pn8j.json?$limit=1
+curl: (56) CONNECT tunnel failed, response 403
+=== https://data.ny.gov/resource/9a8c-vfzj.json?$limit=1
+curl: (56) CONNECT tunnel failed, response 403
+=== https://geosearch.planninglabs.nyc/v2/search?text=125+Chambers+St+Manhattan+NY&size=1
+curl: (56) CONNECT tunnel failed, response 403
+# Proxy diagnosis (verbatim):
+# - geosearch.planninglabs.nyc:443 - connect_rejected, HTTP 403 (this session's network settings don't allow this host)
+# - data.ny.gov:443 - connect_rejected, HTTP 403 (this session's network settings don't allow this host)
+# - data.cityofnewyork.us:443 - connect_rejected, HTTP 403 (this session's network settings don't allow this host) x2
+# Result: ALL four endpoints blocked -> Section 5 fallback (MOCK_OFFLINE fixture + run_live.sh).
+# No response keys could be observed from the cloud; live schema pre-flight runs first inside run_live.sh
+# and is written to logs/preflight_schema.json before any parser touches the data.

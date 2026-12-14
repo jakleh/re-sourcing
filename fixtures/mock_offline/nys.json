@@ -1,0 +1,656 @@
+{
+ "_warning": "MOCK_OFFLINE synthetic fixture - not real data",
+ "rows": [
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M001 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -74.005309,
+     40.704602
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900001",
+   "operation_type": "Store",
+   "square_footage": "11000",
+   "state": "NY",
+   "street_name": "SYNTHETIC PLACE",
+   "street_number": "300",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M002 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -74.009976,
+     40.704982
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900002",
+   "operation_type": "Store",
+   "square_footage": "11000",
+   "state": "NY",
+   "street_name": "SYNTHETIC PLACE",
+   "street_number": "301",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M003 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -74.013488,
+     40.708711
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900003",
+   "operation_type": "Store",
+   "square_footage": "11000",
+   "state": "NY",
+   "street_name": "TEST BOULEVARD",
+   "street_number": "302",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M004 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -74.009598,
+     40.711752
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900004",
+   "operation_type": "Store",
+   "square_footage": "8900",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "303",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M005 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -74.005106,
+     40.721046
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900005",
+   "operation_type": "Store",
+   "square_footage": "",
+   "state": "NY",
+   "street_name": "SYNTHETIC PLACE",
+   "street_number": "304",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M006 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -74.00317,
+     40.723306
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900006",
+   "operation_type": "Store",
+   "square_footage": "14500",
+   "state": "NY",
+   "street_name": "SYNTHETIC PLACE",
+   "street_number": "305",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M007 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.998296,
+     40.727352
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900007",
+   "operation_type": "Store",
+   "square_footage": "8900",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "306",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M008 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.999044,
+     40.729247
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900008",
+   "operation_type": "Store",
+   "square_footage": "4500",
+   "state": "NY",
+   "street_name": "MOCK STREET",
+   "street_number": "307",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M009 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -74.003433,
+     40.728915
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900009",
+   "operation_type": "Store",
+   "square_footage": "6200",
+   "state": "NY",
+   "street_name": "TEST BOULEVARD",
+   "street_number": "308",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M010 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.993856,
+     40.736781
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900010",
+   "operation_type": "Store",
+   "square_footage": "14500",
+   "state": "NY",
+   "street_name": "SYNTHETIC PLACE",
+   "street_number": "309",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M011 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.98979,
+     40.734129
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900011",
+   "operation_type": "Store",
+   "square_footage": "2800",
+   "state": "NY",
+   "street_name": "TEST BOULEVARD",
+   "street_number": "310",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M012 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.995347,
+     40.741934
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900012",
+   "operation_type": "Store",
+   "square_footage": "8900",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "311",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M013 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.987623,
+     40.744929
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900013",
+   "operation_type": "Store",
+   "square_footage": "14500",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "312",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M014 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.9842,
+     40.746999
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900014",
+   "operation_type": "Store",
+   "square_footage": "14500",
+   "state": "NY",
+   "street_name": "SAMPLE ROAD",
+   "street_number": "313",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M015 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.99193,
+     40.749035
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900015",
+   "operation_type": "Store",
+   "square_footage": "6200",
+   "state": "NY",
+   "street_name": "SAMPLE ROAD",
+   "street_number": "314",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M016 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.983451,
+     40.756558
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900016",
+   "operation_type": "Store",
+   "square_footage": "2800",
+   "state": "NY",
+   "street_name": "TEST BOULEVARD",
+   "street_number": "315",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M017 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.989646,
+     40.753986
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900017",
+   "operation_type": "Store",
+   "square_footage": "14500",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "316",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M018 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.976922,
+     40.75839
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900018",
+   "operation_type": "Store",
+   "square_footage": "4500",
+   "state": "NY",
+   "street_name": "SAMPLE ROAD",
+   "street_number": "317",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M019 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.979409,
+     40.764111
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900019",
+   "operation_type": "Store",
+   "square_footage": "11000",
+   "state": "NY",
+   "street_name": "MOCK STREET",
+   "street_number": "318",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M020 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.974846,
+     40.762915
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900020",
+   "operation_type": "Store",
+   "square_footage": "",
+   "state": "NY",
+   "street_name": "SAMPLE ROAD",
+   "street_number": "319",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M021 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.982406,
+     40.769744
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900021",
+   "operation_type": "Store",
+   "square_footage": "6200",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "320",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M022 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.973798,
+     40.775306
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900022",
+   "operation_type": "Store",
+   "square_footage": "8900",
+   "state": "NY",
+   "street_name": "TEST BOULEVARD",
+   "street_number": "321",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M023 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.979846,
+     40.771747
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900023",
+   "operation_type": "Store",
+   "square_footage": "8900",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "322",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M024 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.977782,
+     40.775567
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900024",
+   "operation_type": "Store",
+   "square_footage": "2800",
+   "state": "NY",
+   "street_name": "SYNTHETIC PLACE",
+   "street_number": "323",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M025 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.965706,
+     40.783873
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900025",
+   "operation_type": "Store",
+   "square_footage": "4500",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "324",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M026 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.970162,
+     40.781958
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900026",
+   "operation_type": "Store",
+   "square_footage": "14500",
+   "state": "NY",
+   "street_name": "MOCK STREET",
+   "street_number": "325",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M027 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.973406,
+     40.789063
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900027",
+   "operation_type": "Store",
+   "square_footage": "8900",
+   "state": "NY",
+   "street_name": "SAMPLE ROAD",
+   "street_number": "326",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M028 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.965446,
+     40.79441
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900028",
+   "operation_type": "Store",
+   "square_footage": "4500",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "327",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M029 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.962969,
+     40.796254
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900029",
+   "operation_type": "Store",
+   "square_footage": "14500",
+   "state": "NY",
+   "street_name": "SAMPLE ROAD",
+   "street_number": "328",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "CVS PHARMACY #M030 (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE CVS ENTITY LLC",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -73.965436,
+     40.797931
+    ],
+    "type": "Point"
+   },
+   "license_number": "99900030",
+   "operation_type": "Store",
+   "square_footage": "8900",
+   "state": "NY",
+   "street_name": "FIXTURE AVENUE",
+   "street_number": "329",
+   "zip_code": "99999"
+  },
+  {
+   "city": "NEW YORK",
+   "county": "New York",
+   "dba_name": "MCVS DELI (MOCK_OFFLINE)",
+   "entity_name": "MOCK_OFFLINE DELI CORP",
+   "establishment_type": "JAC",
+   "georeference": {
+    "coordinates": [
+     -74.005309,
+     40.704602
+    ],
+    "type": "Point"
+   },
+   "license_number": "99909999",
+   "operation_type": "Store",
+   "square_footage": "11000",
+   "state": "NY",
+   "street_name": "SYNTHETIC PLACE",
+   "street_number": "300",
+   "zip_code": "99999"
+  }
+ ]
+}

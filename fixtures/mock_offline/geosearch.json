@@ -1,0 +1,1185 @@
+{
+ "_warning": "MOCK_OFFLINE synthetic fixture - not real data",
+ "rows": {
+  "100 William St, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.009292,
+       40.714381
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900005",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "100 WILLIAM ST, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "100 WILLIAM ST"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "11 Penn Plaza, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.005351,
+       40.706671
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900001",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "11 PENN PLAZA, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "11 PENN PLAZA"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "125 Chambers St Manhattan NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.997755,
+       40.733484
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900006",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "125 CHAMBERS ST MANHATTAN NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "125 CHAMBERS ST MANHATTAN NY"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "125 Chambers St, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.997755,
+       40.733484
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900006",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "125 CHAMBERS ST, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "125 CHAMBERS ST"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "125 St. Marks Place, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.008397,
+       40.704125
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900007",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "125 ST. MARKS PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "125 ST. MARKS PLACE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "15 Carlisle St, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.005612,
+       40.706997
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900002",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "15 CARLISLE ST, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "15 CARLISLE ST"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "205 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.006217,
+       40.711627
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099000006",
+        "bin": "9099000"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.94,
+      "label": "205 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "205 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "211 TEST BOULEVARD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.997274,
+       40.723303
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099010003",
+        "bin": "9099010"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.62,
+      "label": "211 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "211 TEST BOULEVARD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "217 MOCK STREET, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.992659,
+       40.740289
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099010009",
+        "bin": "9099010"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.94,
+      "label": "217 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "217 MOCK STREET"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "223 MOCK STREET, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.989473,
+       40.753255
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "2099000001",
+        "bin": "9099000"
+       }
+      },
+      "borough": "Bronx",
+      "confidence": 1.0,
+      "label": "223 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "223 MOCK STREET"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "229 TEST BOULEVARD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.978219,
+       40.764827
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099030003",
+        "bin": "9099030"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.94,
+      "label": "229 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "229 TEST BOULEVARD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "300 SYNTHETIC PLACE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.005309,
+       40.704602
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099600001",
+        "bin": "9099600"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.86,
+      "label": "300 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "300 SYNTHETIC PLACE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "301 SYNTHETIC PLACE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.009976,
+       40.704982
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099600002",
+        "bin": "9099600"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "301 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "301 SYNTHETIC PLACE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "302 TEST BOULEVARD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.013488,
+       40.708711
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099000004",
+        "bin": "9099000"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.93,
+      "label": "302 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "302 TEST BOULEVARD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "303 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.009598,
+       40.711752
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099600004",
+        "bin": "9099600"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.86,
+      "label": "303 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "303 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "304 SYNTHETIC PLACE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.005106,
+       40.721046
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099600005",
+        "bin": "9099600"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.86,
+      "label": "304 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "304 SYNTHETIC PLACE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "305 SYNTHETIC PLACE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.00317,
+       40.723306
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099600006",
+        "bin": "9099600"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.86,
+      "label": "305 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "305 SYNTHETIC PLACE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "306 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.998296,
+       40.727352
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099600007",
+        "bin": "9099600"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.93,
+      "label": "306 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "306 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "307 MOCK STREET, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.999044,
+       40.729247
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099600008",
+        "bin": "9099600"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "307 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "307 MOCK STREET"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "308 TEST BOULEVARD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.003433,
+       40.728915
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099600009",
+        "bin": "9099600"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.93,
+      "label": "308 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "308 TEST BOULEVARD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "309 SYNTHETIC PLACE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.993856,
+       40.736781
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900002",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "309 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "309 SYNTHETIC PLACE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "310 TEST BOULEVARD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.98979,
+       40.734129
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099610002",
+        "bin": "9099610"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "310 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "310 TEST BOULEVARD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "311 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.995347,
+       40.741934
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099610003",
+        "bin": "9099610"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "311 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "311 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "312 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.987623,
+       40.744929
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099610004",
+        "bin": "9099610"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.86,
+      "label": "312 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "312 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "313 SAMPLE ROAD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.9842,
+       40.746999
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099610005",
+        "bin": "9099610"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.93,
+      "label": "313 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "313 SAMPLE ROAD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "314 SAMPLE ROAD, Manhattan, NY": {
+   "features": [],
+   "type": "FeatureCollection"
+  },
+  "315 TEST BOULEVARD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.983451,
+       40.756558
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099610007",
+        "bin": "9099610"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.93,
+      "label": "315 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "315 TEST BOULEVARD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "316 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.989646,
+       40.753986
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099610008",
+        "bin": "9099610"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "316 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "316 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "317 SAMPLE ROAD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.976922,
+       40.75839
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099610009",
+        "bin": "9099610"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "317 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "317 SAMPLE ROAD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "318 MOCK STREET, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.979409,
+       40.764111
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620001",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "318 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "318 MOCK STREET"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "319 SAMPLE ROAD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.974846,
+       40.762915
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620002",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "319 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "319 SAMPLE ROAD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "320 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.982406,
+       40.769744
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620003",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "320 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "320 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "321 TEST BOULEVARD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.973798,
+       40.775306
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620004",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.86,
+      "label": "321 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "321 TEST BOULEVARD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "322 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.979846,
+       40.771747
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620005",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.71,
+      "label": "322 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "322 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "323 SYNTHETIC PLACE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.977782,
+       40.775567
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620006",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "323 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "323 SYNTHETIC PLACE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "324 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.965706,
+       40.783873
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620007",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "324 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "324 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "325 MOCK STREET, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.970162,
+       40.781958
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620008",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.93,
+      "label": "325 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "325 MOCK STREET"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "326 SAMPLE ROAD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.973406,
+       40.789063
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099620009",
+        "bin": "9099620"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.93,
+      "label": "326 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "326 SAMPLE ROAD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "327 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.965446,
+       40.79441
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099630001",
+        "bin": "9099630"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.93,
+      "label": "327 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "327 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "328 SAMPLE ROAD, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.962969,
+       40.796254
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099630002",
+        "bin": "9099630"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.86,
+      "label": "328 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "328 SAMPLE ROAD"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "329 FIXTURE AVENUE, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -73.965436,
+       40.797931
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099630003",
+        "bin": "9099630"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 0.86,
+      "label": "329 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "329 FIXTURE AVENUE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "50 Lexington Ave, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.006204,
+       40.704764
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900003",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "50 LEXINGTON AVE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "50 LEXINGTON AVE"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  },
+  "99 Wall St, Manhattan, NY": {
+   "features": [
+    {
+     "geometry": {
+      "coordinates": [
+       -74.007217,
+       40.708342
+      ],
+      "type": "Point"
+     },
+     "properties": {
+      "addendum": {
+       "pad": {
+        "bbl": "1099900004",
+        "bin": "9099900"
+       }
+      },
+      "borough": "Manhattan",
+      "confidence": 1.0,
+      "label": "99 WALL ST, MANHATTAN, NY (MOCK_OFFLINE)",
+      "match_type": "exact",
+      "name": "99 WALL ST"
+     },
+     "type": "Feature"
+    }
+   ],
+   "type": "FeatureCollection"
+  }
+ }
+}

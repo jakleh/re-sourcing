@@ -1,0 +1,138 @@
+{
+ "run_id": "mock-20261214T043941Z",
+ "mode": "mock",
+ "checked_utc": "2026-12-14T04:39:41+00:00",
+ "endpoints": {
+  "pluto": {
+   "fields_returned": [
+    "address",
+    "assesstot",
+    "bbl",
+    "bldgarea",
+    "bldgclass",
+    "comarea",
+    "numfloors",
+    "ownername",
+    "ownertype",
+    "retailarea",
+    "unitsres",
+    "zipcode"
+   ],
+   "types": {
+    "address": "text",
+    "assesstot": "text",
+    "bbl": "number",
+    "bldgarea": "text",
+    "bldgclass": "text",
+    "comarea": "text",
+    "numfloors": "text",
+    "ownername": "text",
+    "ownertype": "text",
+    "retailarea": "text",
+    "unitsres": "text",
+    "zipcode": "text"
+   },
+   "resolved": {
+    "bbl": "bbl",
+    "address": "address",
+    "zip": "zipcode",
+    "ownername": "ownername",
+    "ownertype": "ownertype",
+    "bldgclass": "bldgclass",
+    "numfloors": "numfloors",
+    "unitsres": "unitsres",
+    "bldgarea": "bldgarea",
+    "comarea": "comarea",
+    "retailarea": "retailarea",
+    "assesstot": "assesstot"
+   },
+   "sample_bbl_raw": "1099900001.00000000",
+   "field_list_source": "X-SODA2-Fields header"
+  },
+  "dohmh": {
+   "fields_returned": [
+    "bbl",
+    "bin",
+    "boro",
+    "building",
+    "camis",
+    "dba",
+    "inspection_date",
+    "latitude",
+    "longitude",
+    "street",
+    "zipcode"
+   ],
+   "types": {},
+   "resolved": {
+    "camis": "camis",
+    "dba": "dba",
+    "boro": "boro",
+    "building": "building",
+    "street": "street",
+    "zip": "zipcode",
+    "inspection_date": "inspection_date",
+    "latitude": "latitude",
+    "longitude": "longitude",
+    "bbl": "bbl",
+    "bin": "bin"
+   },
+   "sample_bbl_raw": "1099000001",
+   "field_list_source": "sample row keys"
+  },
+  "nys": {
+   "fields_returned": [
+    "city",
+    "county",
+    "dba_name",
+    "entity_name",
+    "establishment_type",
+    "georeference",
+    "license_number",
+    "operation_type",
+    "square_footage",
+    "state",
+    "street_name",
+    "street_number",
+    "zip_code"
+   ],
+   "types": {},
+   "resolved": {
+    "county": "county",
+    "license": "license_number",
+    "entity": "entity_name",
+    "dba": "dba_name",
+    "street_number": "street_number",
+    "street_name": "street_name",
+    "city": "city",
+    "zip": "zip_code",
+    "sqft": "square_footage",
+    "geo": "georeference"
+   },
+   "sample_bbl_raw": null,
+   "field_list_source": "sample row keys"
+  },
+  "geosearch": {
+   "top_level_keys": [
+    "features",
+    "type"
+   ],
+   "property_keys": [
+    "addendum",
+    "borough",
+    "confidence",
+    "label",
+    "match_type",
+    "name"
+   ],
+   "addendum_pad_keys": [
+    "bbl",
+    "bin"
+   ],
+   "sample_bbl": "1099900006",
+   "sample_borough": "Manhattan",
+   "sample_confidence": 1.0,
+   "sample_label": "125 CHAMBERS ST MANHATTAN NY (MOCK_OFFLINE)"
+  }
+ }
+}
