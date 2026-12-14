@@ -100,3 +100,53 @@ least $1M recorded since 2024-07-01. Rank by the PASS trigger with the highest l
 trigger passes, use the non-FAIL trigger with the highest lift, or Axis A if all fail, and label the
 list **Exploratory / Unvalidated**. Within the triggered set, order by `dob_hazardous_count +
 severe_total` (descending), then BBL.
+
+---
+
+## Addendum A (2026-12-14, post-hoc follow-up; written and committed before any held-out sponsor data was pulled)
+
+**Why this exists.** The primary Axis B1 test failed in the "wrong" direction (lift 0.48x: sponsor spillover went with
+*fewer* sales). After seeing that, Jake proposed a reading: an owner who recently sold another building has cash and is
+less likely to sell this one. Because the hypothesis was formed after seeing the in-sample result, it is tested here only
+on data the analysis has not used for sponsor links, with the rule fixed in advance. Nothing in this addendum changes the
+primary B1 verdict (FAIL (KILL)), which stands.
+
+**Already known when this was written (in-sample, all previously reported).** B1 = 0.48x (8/38 SOLD vs 81/184 UNSOLD).
+Its components: sibling distress 0.49x (8/38 vs 79/184); sibling deed 1.45x (3/38 vs 10/184, Fisher p 0.4704). So the
+in-sample sibling-deed component pointed the other way; the negative B1 result came from sibling violations.
+
+**Hypothesis H-S.** A recent sale of a sibling building lowers the chance that the subject building sells: lift < 1.
+
+**Population.** The held-out replication set only: the 437 SOLD buildings not in the primary sample and their 583 matched
+controls (same windows, same pseudo-T0s). The 150 / 200 primary sample is not used. Buildings qualify under the Stage 2
+linkage rule, unchanged: a SOLD building only if its current HPD registration reflects the seller (an owner name equals
+the ACRIS grantor on the T0 deed, or no owner name equals the grantee and the registration was last filed before T0); a
+control if it is HPD-registered.
+
+**Siblings.** Built with the Stage 2 procedure, unchanged: sponsor keys are HPD `HeadOfficer` person + business street
+address, or `Agent` organization (the person, when the organization is the owner LLC itself) + business street address;
+a citywide search of HPD contacts sizes each key; keys covering more than 50 buildings (by exact key, or by name at any
+address) are quarantined and never link. A sibling is any other BBL, in any borough, that shares a non-quarantined key.
+
+**Trigger `sibling_sale_win`.** At least one sibling has an ACRIS `DEED` of at least $1M recorded inside the subject's
+window `[T0 - 545 days, T0 - 180 days]`. Sibling violations are not used.
+
+**Statistics.** As in the main pre-registration: 2x2 table, lift with Katz 95% CI, odds ratio with Woolf 95% CI (Haldane
++0.5 if any cell is 0), two-sided Fisher exact test.
+
+**Decision rule (fixed now).**
+* **NOT TESTABLE**: fewer than 10 linkage-valid held-out SOLD buildings, or fewer than 10 triggered buildings (`a + c < 10`).
+* **SUPPORTED** (usable as a negative signal): lift <= 0.40 (the mirror image of the 2.5x pass bar), Fisher p < 0.05.
+* **DIRECTION CONFIRMED, WEAK**: lift < 1 and Fisher p < 0.05, but lift > 0.40.
+* **NOT SUPPORTED**: anything else (lift >= 1, or p >= 0.05).
+
+**Secondary, descriptive (fixed now).** HPD keeps only each building's current registration, so a sibling the sponsor
+sold is usually re-registered by its buyer and drops out of the sponsor's cluster. A deed on a still-linked sibling is
+therefore often the sponsor *buying*, not selling. Each sibling deed in a window is classified with ACRIS Parties against
+the owner names on the sibling's current HPD registration, using the Stage 2 name-match rule: **sponsor sold** (an owner
+name matches a grantor and none matches a grantee), **sponsor bought** (an owner name matches a grantee), or **unclear**.
+The same 2x2, statistics and decision rule are reported for `sibling_sale_by_sponsor_win` (at least one "sponsor sold"
+deed in the window) when it has at least 10 triggered buildings; otherwise only the counts are reported.
+
+**Reporting.** The result is reported whatever it is, with the number of linkage-valid buildings, the number with at
+least one sibling, and the triggered counts, as a labeled post-hoc follow-up in `CALIBRATION_BRIEF.md`.
