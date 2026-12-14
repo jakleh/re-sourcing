@@ -1,0 +1,9 @@
+{
+ "Date": "Mon, 14 Dec 2026 04:41:31 GMT",
+ "X-SODA2-Fields": "[\"county\",\"license_number\",\"operation_type\",\"estab_type\",\"entity_name\",\"dba_name\",\"street_number\",\"street_name\",\"address_line_2\",\"address_line_3\",\"city\",\"state\",\"zip_code\",\"square_footage\",\"georeference\"]",
+ "X-SODA2-Types": "[\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"number\",\"point\"]",
+ "X-SODA2-Data-Out-Of-Date": "false",
+ "X-SODA2-Truth-Last-Modified": "Wed, 14 Oct 2026 19:08:34 GMT",
+ "X-SODA2-Secondary-Last-Modified": "Wed, 14 Oct 2026 19:08:34 GMT",
+ "Last-Modified": "Wed, 14 Oct 2026 19:08:34 GMT"
+}
