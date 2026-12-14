@@ -145,13 +145,13 @@ class Pipeline:
             res = fn()
             status = res.get("status", "ok")
         except Exception as exc:  # logged, then re-raised: a failed stage must stop the run
-            self.runs.append({"run_id": self.run_id, "timestamp": ts, "stage": name, "records_in": None,
+            self.runs.append({"run_id": self.run_id, "seq": len(self.runs) + 1, "timestamp": ts, "stage": name, "records_in": None,
                               "records_out": None, "match_rate_pct": None, "null_rate_pct": None,
                               "duration_ms": round((time.perf_counter() - t0) * 1000, 1),
                               "status": "failed", "notes": "%s: %s" % (type(exc).__name__, exc)})
             self._flush_logs()
             raise
-        row = {"run_id": self.run_id, "timestamp": ts, "stage": name,
+        row = {"run_id": self.run_id, "seq": len(self.runs) + 1, "timestamp": ts, "stage": name,
                "records_in": res["records_in"], "records_out": res["records_out"],
                "match_rate_pct": round(res["match_rate_pct"], 2),
                "null_rate_pct": round(res["null_rate_pct"], 2),
@@ -604,11 +604,13 @@ class Pipeline:
             WITH open_s AS (
               SELECT * FROM scored_stores WHERE status = 'open'
                 AND bbl NOT IN (SELECT bbl FROM closed_starbucks WHERE bbl IS NOT NULL)),
+            lot_mix AS (
+              SELECT bbl, COUNT(*) AS anchors_on_lot, string_agg(DISTINCT chain, '+' ORDER BY chain) AS chains_on_lot
+              FROM open_s GROUP BY bbl),
             per_lot AS (
-              SELECT *, COUNT(*) OVER (PARTITION BY bbl) AS anchors_on_lot,
-                     string_agg(DISTINCT chain, '+') OVER (PARTITION BY bbl) AS chains_on_lot,
-                     ROW_NUMBER() OVER (PARTITION BY bbl ORDER BY exposure_score DESC, chain, store_id) AS rn_lot
-              FROM open_s),
+              SELECT o.*, m.anchors_on_lot, m.chains_on_lot,
+                     ROW_NUMBER() OVER (PARTITION BY o.bbl ORDER BY o.exposure_score DESC, o.chain, o.store_id) AS rn_lot
+              FROM open_s o JOIN lot_mix m USING (bbl)),
             lots AS (SELECT * EXCLUDE (rn_lot) FROM per_lot WHERE rn_lot = 1),
             owners AS (
               SELECT *, regexp_replace(upper(ownername), '[^A-Z0-9]+', ' ', 'g') AS owner_key FROM lots)

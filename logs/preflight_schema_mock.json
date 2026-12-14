@@ -1,7 +1,7 @@
 {
- "run_id": "mock-20261214T043941Z",
+ "run_id": "mock-20261214T044702Z",
  "mode": "mock",
- "checked_utc": "2026-12-14T04:39:41+00:00",
+ "checked_utc": "2026-12-14T04:47:02+00:00",
  "endpoints": {
   "pluto": {
    "fields_returned": [
