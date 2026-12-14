@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 import duckdb
 
-from pipeline import (CANNIBALIZATION_CAP, GEOSEARCH_MIN_CONFIDENCE, INSTITUTIONAL_KEYWORDS, MEGA_TOWER_SF,
+from pipeline import (CANNIBALIZATION_CAP, norm_street, GEOSEARCH_MIN_CONFIDENCE, INSTITUTIONAL_KEYWORDS, MEGA_TOWER_SF,
                       PERMUTATION_DRAWS, PERMUTATION_SEED, SBUX_PROXY_SF, SIBLING_RADIUS_MI, W_CANNIBALIZATION,
                       W_CONCENTRATION, W_FIT)
 from http_client import DELAY_S, MAX_CALLS
@@ -33,7 +33,7 @@ METRICS = [  # name, SQL (single value), format
     ("dohmh_rows", "SELECT COUNT(*) FROM raw_dohmh", "i"),
     ("sbux_unique", "SELECT COUNT(*) FROM starbucks_dohmh", "i"),
     ("sbux_open", "SELECT COUNT(*) FROM store_locations WHERE chain = 'SBUX' AND status = 'open'", "i"),
-    ("dohmh_latest_inspection", "SELECT CAST(max(last_inspection_date) AS VARCHAR) FROM starbucks_dohmh WHERE last_inspection_date > DATE '1901-01-01'", "s"),
+    ("dohmh_latest_inspection", "SELECT CAST(CAST(max(last_inspection_date) AS DATE) AS VARCHAR) FROM starbucks_dohmh WHERE last_inspection_date > DATE '1901-01-01'", "s"),
     ("closures_cited", "SELECT COUNT(*) FROM closed_starbucks", "i"),
     ("closures_in_dohmh", "SELECT COUNT(DISTINCT store_key) FROM closure_matches", "i"),
     ("closures_geocoded", "SELECT COUNT(bbl) FROM closed_starbucks", "i"),
@@ -44,8 +44,28 @@ METRICS = [  # name, SQL (single value), format
     ("geocode_requests", "SELECT (SELECT COUNT(*) FROM geosearch_results) + (SELECT COUNT(*) FROM geosearch_exceptions)", "i"),
     ("geocode_accepted", "SELECT COUNT(*) FROM geosearch_results", "i"),
     ("geocode_exceptions", "SELECT COUNT(*) FROM geosearch_exceptions", "i"),
-    ("pluto_queried", "SELECT COUNT(DISTINCT bbl) FROM store_locations WHERE bbl IS NOT NULL", "i"),
+    ("geocode_exact", "SELECT COUNT(*) FROM geosearch_results WHERE match_type = 'exact'", "i"),
+    ("geocode_fallback_ok", "SELECT COUNT(*) FROM geosearch_results WHERE match_type IS DISTINCT FROM 'exact'", "i"),
+    ("geocode_fallback_rejected", "SELECT COUNT(*) FROM geosearch_exceptions WHERE reason = 'fallback_address_mismatch'", "i"),
+    ("geocode_points_only", "SELECT COUNT(*) FROM geosearch_exceptions WHERE point_use IS NOT NULL", "i"),
+    ("sbux_not_manhattan", "SELECT COUNT(*) FROM geosearch_exceptions WHERE chain = 'SBUX' AND reason = 'not_manhattan'", "i"),
+    ("sbux_open_no_coords", "SELECT COUNT(*) FROM store_locations WHERE chain = 'SBUX' AND status = 'open' AND lat IS NULL", "i"),
+    ("pluto_queried", "SELECT records_in FROM pipeline_runs WHERE stage = 'pluto_join'", "i"),
+    ("pluto_store_bbls", "SELECT COUNT(DISTINCT bbl) FROM store_locations WHERE bbl IS NOT NULL", "i"),
     ("pluto_matched", "SELECT COUNT(*) FROM pluto_lots", "i"),
+    ("pluto_store_lots", "SELECT COUNT(DISTINCT bbl) FROM store_lots WHERE pluto_matched", "i"),
+    ("pluto_audit_lots", "SELECT COUNT(*) FROM pluto_lots WHERE bbl NOT IN (SELECT bbl FROM store_lots WHERE bbl IS NOT NULL)", "i"),
+    ("exempt_x_lots", "SELECT COUNT(DISTINCT bbl) FROM excluded_institutional WHERE reason LIKE 'PLUTO ownertype X%'", "i"),
+    ("cvs_missing_sqft", "SELECT COUNT(*) - COUNT(nys_sqft) FROM cvs_nys", "i"),
+    ("cvs_median_sqft", "SELECT median(nys_sqft) FROM cvs_nys", "i"),
+    ("sens_comarea_rows", "SELECT COUNT(*) FROM tier_b_top10 WHERE exposure_basis LIKE 'PLUTO comarea%'", "i"),
+    ("sens_top10_kept", "SELECT COUNT(*) FROM tier_b_top10 WHERE rank_if_comarea_replaced_by_proxy <= 10", "i"),
+    ("building_basis_rows", "SELECT COUNT(*) FROM tier_b_top10 WHERE basis_level = 'building'", "i"),
+    ("geo_conf_exact", "SELECT list(DISTINCT confidence ORDER BY confidence) FROM (SELECT match_type, confidence FROM geosearch_results UNION ALL SELECT match_type, confidence FROM geosearch_exceptions) WHERE match_type = 'exact' AND confidence IS NOT NULL", "g"),
+    ("geo_conf_fallback", "SELECT list(DISTINCT confidence ORDER BY confidence) FROM (SELECT match_type, confidence FROM geosearch_results UNION ALL SELECT match_type, confidence FROM geosearch_exceptions) WHERE match_type = 'fallback' AND confidence IS NOT NULL", "g"),
+    ("cvs_sqft_reported", "SELECT COUNT(nys_sqft) FROM cvs_nys", "i"),
+    ("cvs_sqft_round500", "SELECT COUNT(*) FILTER (WHERE nys_sqft % 500 = 0) FROM cvs_nys", "i"),
+    ("cvs_common_sqft", "SELECT list(nys_sqft ORDER BY n DESC, nys_sqft) FROM (SELECT nys_sqft, COUNT(*) AS n FROM cvs_nys WHERE nys_sqft IS NOT NULL GROUP BY 1 ORDER BY n DESC, nys_sqft LIMIT 3)", "l"),
     ("condo_lots", "SELECT COUNT(DISTINCT bbl) FROM excluded_condos", "i"),
     ("condo_stores", "SELECT COUNT(*) FROM excluded_condos", "i"),
     ("inst_lots", "SELECT COUNT(DISTINCT bbl) FROM excluded_institutional", "i"),
@@ -86,7 +106,8 @@ def fp(x):
 def fmt(v, kind):
     if v is None:
         return "n/a"
-    return {"i": fi, "d": fd, "p": fp, "3": lambda z: "%.3f" % z, "s": str}[kind](v)
+    return {"i": fi, "d": fd, "p": fp, "3": lambda z: "%.3f" % z, "s": str,
+            "l": lambda z: ", ".join(fi(x) for x in z), "g": lambda z: ", ".join("%g" % x for x in z) or "n/a"}[kind](v)
 
 
 def compute_metrics(con):
@@ -101,21 +122,44 @@ def _floors(x):
     return None if x is None or x != x or x <= 0 else ("%g" % x)
 
 
+# Building-class wording from the NYC DOF code list cited in the brief (digit-free on purpose).
+CLASS_DESC = {"J8": "multiplex picture theatre", "H2": "full-service hotel", "H3": "limited-service hotel",
+              "C7": "walk-up apartment building with stores", "D4": "elevator co-op",
+              "D6": "elevator apartment building with stores", "K1": "one-story retail building",
+              "K2": "multi-story retail building", "K4": "mainly retail building with other uses"}
+
+
+def plural(n, one, many):
+    return "%s %s" % (n, one if str(n) == "1" else many)
+
+
+def same_address(a, b):
+    """True when two addresses name the same house number and (normalized) street."""
+    pa, pb = (a or "").strip().split(" ", 1), (b or "").strip().split(" ", 1)
+    if len(pa) < 2 or len(pb) < 2:
+        return (a or "").strip().upper() == (b or "").strip().upper()
+    return pa[0] == pb[0] and norm_street(pa[1]) == norm_street(pb[1])
+
+
 def basis_clause(r):
     b, pct, area = r["exposure_basis"], fp(r["concentration_pct"]), fi(r["bldgarea"])
-    cap = " (share capped at 100%)" if (r["concentration_pct"] or 0) >= 100 else ""
-    if b == "NYS square_footage":
-        return "NYS licenses the CVS at %s sf, %s%% of the building's %s sf%s" % (fi(r["nys_sqft"]), pct, area, cap)
-    if b == "PLUTO retailarea":
-        return "PLUTO records %s sf of retail space, %s%% of the building's %s sf%s" % (fi(r["retailarea"]), pct, area, cap)
+    over = (r["basis_sf"] or 0) > (r["bldgarea"] or 0)
+    if b.startswith("NYS"):
+        if over:
+            return ("NYS licenses the CVS at %s sf, more than PLUTO's %s sf for the whole building, so its share is "
+                    "capped at 100%%" % (fi(r["nys_sqft"]), area))
+        return "NYS licenses the CVS at %s sf, %s%% of the building's %s sf" % (fi(r["nys_sqft"]), pct, area)
+    if b.startswith("PLUTO retailarea"):
+        return ("PLUTO counts %s sf of retail space, %s%% of the building's %s sf (all retail in the building, "
+                "not this store alone)" % (fi(r["retailarea"]), pct, area))
     if b.startswith("PLUTO comarea"):
-        return "PLUTO records no retail area but %s sf of commercial space, %s%% of the building's %s sf%s" % (
-            fi(r["comarea"]), pct, area, cap)
+        return ("PLUTO records no retail area, so the spec's fallback counts all %s sf of commercial space (%s%% of "
+                "the building), which overstates one store's share" % (fi(r["comarea"]), pct))
     if r.get("chain") == "CVS":
         return ("NYS lists no square footage for this CVS, so the Manhattan CVS median of %s sf stands in "
-                "(an estimated %s%% of the building's %s sf)%s" % (fi(r["basis_sf"]), pct, area, cap))
+                "(an estimated %s%% of the building's %s sf)" % (fi(r["basis_sf"]), pct, area))
     return ("PLUTO records no retail or commercial area, so a %s sf Starbucks proxy stands in "
-            "(an estimated %s%% of the building's %s sf)%s" % (fi(r["basis_sf"]), pct, area, cap))
+            "(an estimated %s%% of the building's %s sf)" % (fi(r["basis_sf"]), pct, area))
 
 
 def a_an(num_text):
@@ -126,26 +170,34 @@ def a_an(num_text):
 def building_phrase(r):
     fl = _floors(r["numfloors"])
     area = fi(r["bldgarea"])
-    return "%s %s sf%s class %s building" % (a_an(area), area, (", %s-floor" % fl) if fl else "", r["bldgclass"])
+    cls = r["bldgclass"]
+    return "%s %s sf%s %s (class %s)" % (a_an(area), area, (", %s-floor" % fl) if fl else "",
+                                         CLASS_DESC.get(cls, "building"), cls)
+
+
+def store_at(r):
+    """Store address, plus the lot's PLUTO address when it is a different address."""
+    s, p = (r.get("store_address") or "").strip(), (r.get("pluto_address") or "").strip()
+    return s if not p or same_address(s, p) else "%s (lot address %s)" % (s, p)
 
 
 def brief_tier_b(r):
     chain = CHAIN[r["chain"]]
-    s1 = "%s owns %s (BBL %s), %s where %s." % (r["ownername"], r["pluto_address"], r["bbl"], building_phrase(r),
-                                                basis_clause(r))
+    where_store = "" if same_address(r["store_address"], r["pluto_address"]) else " at %s" % r["store_address"]
+    s1 = "%s owns %s (BBL %s), %s that houses the %s%s; %s." % (
+        r["ownername"], r["pluto_address"], r["bbl"], building_phrase(r), chain, where_store, basis_clause(r))
     where = "inside" if r["nearest_sibling_mi"] < SIBLING_RADIUS_MI else "outside"
-    who = ("a single private owner" if r["owner_exposed_lots"] <= 1 else
-           "an owner with %d exposed lots in this screen" % r["owner_exposed_lots"])
-    also = ""
-    if r["anchors_on_lot"] > 1:
-        also = " The lot also hosts %s." % r["chains_on_lot"].replace("SBUX", "Starbucks").replace("+", " and ")
-    s2 = ("The nearest other %s is %s mi away, %s the %s-mi overlap radius, and any exit would land on %s; "
-          "lease expiry is not public." % (chain, fd(r["nearest_sibling_mi"]), where, SIBLING_RADIUS_MI, who))
-    return s1 + " " + s2 + also
+    alt = r.get("rank_if_comarea_replaced_by_proxy")
+    sens = ""
+    if r["exposure_basis"].startswith("PLUTO comarea") and alt is not None and alt == alt:
+        sens = " With a %s sf proxy instead, this lot would rank %d." % (fi(SBUX_PROXY_SF), alt)
+    s2 = ("The nearest other %s is %s mi away, %s the %s mi overlap radius; lease expiry is not public.%s" % (
+        chain, fd(r["nearest_sibling_mi"]), where, SIBLING_RADIUS_MI, sens))
+    return s1 + " " + s2
 
 
 def brief_tier_a(r):
-    s1 = "%s owns %s (BBL %s), %s behind the Starbucks at %s that closed in the Sept 2026 wave." % (
+    s1 = "%s owns %s (BBL %s), %s, where the Starbucks at %s closed in the Sept 2026 wave." % (
         r["ownername"], r["pluto_address"], r["bbl"], building_phrase(r), r["closed_store_address"].split(",")[0])
     clause = basis_clause(r)
     s2 = "%s%s; whether that space has been re-let since the closure is unverified, so it is the first question to ask." % (
@@ -160,11 +212,44 @@ def rows(con, sql):
 
 
 def load_overrides(mode):
-    """Optional hand-edited briefs (risk_brief_overrides.json: {"<bbl>": "text"}), only for live data."""
+    """Hand-written briefs (risk_brief_overrides.json: {"<bbl>": "text"}), only for live or replayed data."""
     p = os.path.join(HERE, "risk_brief_overrides.json")
     if mode == "mock" or not os.path.exists(p):
         return {}
-    return json.load(open(p))
+    return {k: v for k, v in json.load(open(p)).items() if not k.startswith("_")}
+
+
+_NUM = re.compile(r"(?<![\w.])\d[\d,]*(?:\.\d+)?(?![\w])")
+
+
+def numbers_in_row(text, row, extra=()):
+    """True when every number in text appears among the row's own values (or extra), at the precision written."""
+    pool = set()
+    for v in list(row.values()) + list(extra):
+        if v is None or isinstance(v, bool):
+            continue
+        if isinstance(v, (int, float)):
+            if v == v:
+                pool.add(float(v))
+            continue
+        for t in _NUM.findall(str(v)):
+            pool.add(float(t.replace(",", "")))
+    for t in _NUM.findall(text):
+        t2 = t.replace(",", "")
+        val, dec = float(t2), (len(t2.split(".")[1]) if "." in t2 else 0)
+        if not any(round(x, dec) == round(val, dec) for x in pool):
+            return False
+    return True
+
+
+def pick_brief(overrides, r, template, extra):
+    """The hand-written brief when it still matches this row's numbers, else the generated one."""
+    text = overrides.get(r["bbl"])
+    if text and numbers_in_row(text, r, extra):
+        return text, "override"
+    if text:
+        print("  note: the hand-written brief for BBL %s no longer matches its row; using the generated one" % r["bbl"])
+    return template(r), "template"
 
 
 # ---------------------------------------------------------------------------------------------- markdown
@@ -175,10 +260,11 @@ def md_table(headers, body):
     return "\n".join(lines)
 
 
-def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, raw_fetch):
+def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, raw_fetch, geo_x):
     M = lambda k: m[k]["display"]
     mode = M("mode")
     mock = mode == "mock"
+    bibn = lambda u: m["_bib"].index(u) + 1
     out = []
     out.append("# MORNING BRIEF: Retail Anchor Distress Radar (Manhattan, Starbucks + CVS)\n")
     if mock:
@@ -195,7 +281,8 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
     out.append("Generated %s UTC · run `%s` · mode **%s**\n" % (M("finished_utc"), M("run_id"),
                                                              "MOCK_OFFLINE" if mock else mode.upper()))
     # --- executive summary
-    sc_line = sc["verdict"] if sc else "not computed"
+    p = sc.get("permutation_p_one_sided") if sc else None
+    signif = p is not None and p < 0.05
     out.append("## Executive summary\n")
     out.append("- **What succeeded:** all %s of %s pipeline stages finished and logged to `pipeline_runs`. "
                "Starbucks: %s DOHMH inspection rows collapsed to %s unique stores (%s still open after removing the "
@@ -204,35 +291,60 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
                "Forbes, Healthcare Dive) and cited below." % (
                    M("stages_ok"), M("stages_total"), M("dohmh_rows"), M("sbux_unique"), M("sbux_open"),
                    M("cvs_stores"), M("sbux_bbls"), M("cvs_bbls")))
-    adapted = ("the build container's cloud network refused all four endpoints (HTTP 403 at the proxy), so the "
-               "pipeline and `verify.py` were built and tested on a labeled MOCK_OFFLINE fixture and `run_live.sh` "
-               "was added for a one-command live run" if mock else
-               "the first build session's cloud environment refused the NYC/NY hosts, so a second session on the "
-               "project's Franchise Vertical environment made the live pull and this brief was rebuilt from it "
-               "offline")
-    out.append("- **What adapted:** %s. GeoSearch accepted %s of %s address lookups (confidence ≥ %s, borough "
-               "Manhattan); %s went to `geosearch_exceptions`." % (
-                   adapted, M("geocode_accepted"), M("geocode_requests"), GEOSEARCH_MIN_CONFIDENCE, M("geocode_exceptions")))
-    out.append("- **Exclusions before ranking:** **%s condo lots** (%s store rows) and **%s institutional / "
-               "mega-tower lots** (%s store rows) were removed; %s private lots remained." % (
-                   M("condo_lots"), M("condo_stores"), M("inst_lots"), M("inst_stores"), M("eligible_lots")))
-    out.append("- **Sanity check:** %s." % sc_line)
+    if mock:
+        adapted = ("the build container's cloud network refused all four endpoints (HTTP 403 at the proxy), so the "
+                   "pipeline and `verify.py` were built and tested on a labeled MOCK_OFFLINE fixture and `run_live.sh` "
+                   "was added for a one-command live run")
+    elif mode == "replay":
+        adapted = ("the first build session's cloud environment refused the NYC/NY hosts (HTTP 403 at its proxy), so "
+                   "a second session on the project's Franchise Vertical environment made the live pull, and this "
+                   "brief was rebuilt from that saved pull with zero network calls")
+    else:
+        adapted = "the live pull ran directly from this machine"
+    retries = [r["notes"] for r in runs if "retried" in (r.get("notes") or "")]
+    if retries:
+        adapted += "; query adaptations logged in `pipeline_runs`: " + " / ".join(retries)
+    out.append("- **What adapted:** %s. GeoSearch scored its *fallback* matches %s, so the spec's confidence ≥ %s "
+               "gate cannot tell a right fallback from a wrong one; a fallback now also needs the query's house "
+               "number and street. GeoSearch accepted %s of %s lookups (%s exact, %s address-checked fallbacks); "
+               "%s that passed the confidence gate but named a different address were rejected (see Data quality "
+               "notes)." % (adapted, M("geo_conf_fallback"), GEOSEARCH_MIN_CONFIDENCE, M("geocode_accepted"),
+                            M("geocode_requests"), M("geocode_exact"), M("geocode_fallback_ok"),
+                            plural(M("geocode_fallback_rejected"), "fallback", "fallbacks")))
+    out.append("- **Exclusions before ranking:** of %s store lots found in PLUTO, **%s condo lots** (%s store rows) "
+               "and **%s institutional, tax-exempt or mega-tower lots** (%s store rows) were removed; **%s private "
+               "lots** remained." % (M("pluto_store_lots"), M("condo_lots"), M("condo_stores"), M("inst_lots"),
+                                      M("inst_stores"), M("eligible_lots")))
+    out.append("- **Sanity check:** %s; %s (one-sided permutation p = %s)." % (
+        sc["verdict"] if sc else "not computed",
+        "statistically significant" if signif else "**not statistically significant**", M("sc_p_value")))
     out.append("- **Leads:** Tier A has %s private landlords of the %s cited Sept 2026 closures (%s more were "
-               "excluded, with reasons). Tier B ranks the top %s open-store landlords (%s Starbucks, %s CVS).\n" % (
+               "excluded, with reasons). Tier B ranks the top %s open-store landlords (%s Starbucks, %s CVS)." % (
                    M("tier_a_rows"), M("closures_cited"), M("tier_a_excluded"), M("tier_b_rows"), M("tier_b_sbux"),
                    M("tier_b_cvs")))
+    fragile = ["rank %s (%s) falls to #%s" % (r["rank"], r["store_address"], r["rank_if_comarea_replaced_by_proxy"])
+               for r in tier_b if r["exposure_basis"].startswith("PLUTO comarea")
+               and r.get("rank_if_comarea_replaced_by_proxy") is not None]
+    out.append("- **Read before quoting a rank:** %s of the %s Tier B shares are building-level PLUTO figures "
+               "(the building's whole retail or commercial area), not the store's own space. %s PLUTO `comarea` "
+               "because `retailarea` is 0; if that step is replaced by the %s sf proxy, %s of the "
+               "%s stay in the top %s%s.\n" % (
+                   M("building_basis_rows"), M("tier_b_rows"),
+                   plural(M("sens_comarea_rows"), "Tier B row uses", "Tier B rows use"), fi(SBUX_PROXY_SF),
+                   M("sens_top10_kept"), M("tier_b_rows"), M("tier_b_rows"),
+                   (" and " + "; ".join(fragile)) if fragile else ""))
     # --- sanity check
     out.append("## Empirical sanity check: did the Sept 2026 closures sit closer to a sibling?\n")
     if sc and sc.get("closed_closer") is not None:
-        p = sc["permutation_p_one_sided"]
-        if sc["closed_closer"] and p < 0.05:
+        if sc["closed_closer"] and signif:
             read = ("Yes, and the gap is unlikely to be chance: a random draw of %s stores had a median this small "
                     "in only %s of permutations. That supports keeping the cannibalization weight." % (
                         M("sc_n_closed"), M("sc_p_value")))
         elif sc["closed_closer"]:
             read = ("Directionally yes, but not convincingly: with only %s closures, a random draw of %s stores "
                     "matches or beats that median with probability %s. Treat the cannibalization weight as a "
-                    "hypothesis, not a validated predictor." % (M("sc_n_closed"), M("sc_n_closed"), M("sc_p_value")))
+                    "hypothesis, not a validated predictor, and say so if Bob asks." % (
+                        M("sc_n_closed"), M("sc_n_closed"), M("sc_p_value")))
         else:
             read = ("No. The closed stores did not sit closer to a sibling than the stores that stayed open "
                     "(one-sided permutation p = %s), so distance to a sibling did not explain this wave. The "
@@ -245,9 +357,16 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
                           M("sc_pct_closed_radius") + "%"],
                          ["Open Manhattan Starbucks", M("sc_n_open"), M("sc_median_open"), M("sc_mean_open"),
                           M("sc_pct_open_radius") + "%"]]))
+    pts_only = [x for x in geo_x if x.get("point_use") and x["chain"] == "SBUX_CLOSED"]
+    pt_note = ""
+    if pts_only:
+        pt_note = (" For this test only, %s placed at GeoSearch's nearby point (%s), because the cited address "
+                   "matched no lot." % ("; ".join("%s is" % x["store_id"] for x in pts_only),
+                                         "; ".join(x["label"].split(",")[0] for x in pts_only)))
     out.append("\nMethod: Haversine distance from each store to the nearest other Manhattan Starbucks in the network "
                "as it stood before the closures (open stores plus the cited closures). One-sided permutation test, "
-               "%s draws, fixed seed %s, so the result is reproducible.\n" % (fi(PERMUTATION_DRAWS), PERMUTATION_SEED))
+               "%s draws, fixed seed %s, so the result is reproducible. %s open stores have no usable location "
+               "and are left out.%s\n" % (fi(PERMUTATION_DRAWS), PERMUTATION_SEED, M("sbux_open_no_coords"), pt_note))
     # --- tier A
     out.append("## Tier A: immediate dark-space leads (Starbucks closed Sept 2026, private landlords)\n")
     if tier_a:
@@ -266,40 +385,75 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
                             [[r["as_printed"], r["bbl"] or "n/a", r["ownername"] or "n/a", r["reason"]] for r in tier_a_x]))
     # --- tier B
     out.append("\n## Tier B: top %s exposed open-store landlords\n" % M("tier_b_rows"))
-    out.append(md_table(["Rank", "Chain", "Address (PLUTO)", "BBL", "Owner (PLUTO)", "Bldg sq ft", "Exposure basis",
-                         "Share of bldg", "Nearest sibling (mi)", "Score", "Risk brief"],
-                        [[r["rank"], CHAIN[r["chain"]], r["pluto_address"], r["bbl"], r["ownername"], fi(r["bldgarea"]),
+    out.append(md_table(["Rank", "Chain", "Store address (lot address)", "BBL", "Owner (PLUTO)", "Bldg sq ft",
+                         "Exposure basis", "Share of bldg", "Nearest sibling (mi)", "Score", "Risk brief"],
+                        [[r["rank"], CHAIN[r["chain"]], store_at(r), r["bbl"], r["ownername"], fi(r["bldgarea"]),
                           r["exposure_basis"], fp(r["concentration_pct"]) + "%", fd(r["nearest_sibling_mi"]),
                           fp(r["exposure_score"]), r["risk_brief"]] for r in tier_b]))
     out.append("\nOne row per lot and one lot per owner; lots of the cited closures are excluded so Tier A and "
-               "Tier B never overlap. Full columns, including the point split per component, are in "
-               "`top_10_landlords.csv`.\n")
+               "Tier B never overlap. `top_10_landlords.csv` adds the point split per component, the PLUTO class, "
+               "`basis_level` (store, building or proxy) and `rank_if_comarea_replaced_by_proxy`.\n")
     # --- score
     out.append("## How the exposure score works (deterministic SQL in `pipeline.py`)\n")
     out.append("`score = 100 × (%s·C + %s·K + %s·F)`, rounded to one decimal.\n" % (W_CONCENTRATION, W_CANNIBALIZATION, W_FIT))
-    out.append("- **C, anchor concentration** = basis sq ft ÷ PLUTO `bldgarea`, capped at 1. Basis ladder: CVS uses "
-               "NYS `square_footage`; otherwise PLUTO `retailarea` if > 0, else `comarea` if > 0, else an "
-               "**estimated proxy** (%s sf for Starbucks; the median NYS sq ft of Manhattan CVS stores for a CVS "
-               "with no square footage). The basis used is printed on every row." % fi(SBUX_PROXY_SF))
+    out.append("- **C, anchor concentration** = basis sq ft ÷ PLUTO `bldgarea`, capped at 1. **CVS:** NYS "
+               "`square_footage` (the store's own licensed area); %s of %s CVS licenses have none, and those use the "
+               "Manhattan CVS median of %s sf, labeled `EST`. **Starbucks (as specified):** PLUTO `retailarea` if > 0, "
+               "else `comarea` if > 0, else a %s sf proxy labeled `EST`. PLUTO areas describe the whole building, so "
+               "for Starbucks C measures how retail-heavy the building is, not the store's own share." % (
+                   M("cvs_missing_sqft"), M("cvs_stores"), M("cvs_median_sqft"), fi(SBUX_PROXY_SF)))
     out.append("- **K, spatial cannibalization** = min(1 ÷ miles to the nearest open same-brand store, %s) ÷ %s, "
                "so a sibling within a tenth of a mile scores the maximum." % (fi(CANNIBALIZATION_CAP), fi(CANNIBALIZATION_CAP)))
     out.append("- **F, private mid-market fit** = 1 − `bldgarea` ÷ %s: the smaller the building, the more one "
                "anchor matters to the owner's income." % fi(MEGA_TOWER_SF))
     out.append("- **Hygiene, applied before scoring:** condos (`bldgclass` R*, owner null, `UNAVAILABLE OWNER`, or "
-               "owner containing CONDO) and institutional lots (`bldgarea` > %s sf, PLUTO `ownertype` C/M/O, or "
-               "a government, university, hospital or REIT keyword; the full list is `INSTITUTIONAL_KEYWORDS` in "
-               "`pipeline.py`). Lots with no `bldgarea` cannot be scored and are skipped.\n" % fi(MEGA_TOWER_SF))
+               "owner containing CONDO) and institutional lots (`bldgarea` > %s sf, PLUTO `ownertype` C/M/O "
+               "(public) or X (fully tax-exempt: %s here), or a government, university, hospital or REIT "
+               "keyword; the full list is `INSTITUTIONAL_KEYWORDS` in `pipeline.py`). Co-ops stay in: the co-op "
+               "corporation owns and leases the retail space. Lots with no `bldgarea` cannot be scored and are "
+               "skipped.\n" % (fi(MEGA_TOWER_SF), plural(M("exempt_x_lots"), "lot", "lots")))
+    # --- data quality
+    out.append("## Data quality notes\n")
+    out.append("- **GeoSearch lookups not used.** GeoSearch v2 labels each match `exact` or `fallback`; in this "
+               "pull exact matches carried confidence %s and fallbacks %s. A fallback is accepted only when "
+               "its house number and street equal the query's (after normalizing abbreviations, ordinal "
+               "suffixes and aliases such as B'WAY for BROADWAY). The rejected lookups:\n" % (
+                   M("geo_conf_exact"), M("geo_conf_fallback")))
+    if geo_x:
+        out.append(md_table(["Chain", "Store", "Query sent", "GeoSearch returned", "Reason", "Handling"],
+                            [["Starbucks (closed)" if x["chain"] == "SBUX_CLOSED" else CHAIN.get(x["chain"], x["chain"]),
+                              x["store_id"], x["query_text"].replace(", Manhattan, NY", ""),
+                              (x["label"] or "no match").split(",")[0] + (
+                                  " (%s)" % x["borough"] if x.get("borough") and x["borough"] != "Manhattan" else ""),
+                              x["reason"],
+                              x["handling"]] for x in geo_x]))
+    out.append("\n- **DOHMH quirks.** %s Starbucks filed under boro Manhattan geocoded to another borough (see the "
+               "table above), and %s open stores have no usable location at all; they stay out of the distance test "
+               "and the rankings." % (M("sbux_not_manhattan"), M("sbux_open_no_coords")))
+    over = [r for r in tier_b if r["chain"] == "CVS" and (r["basis_sf"] or 0) > (r["bldgarea"] or 0)]
+    out.append("- **NYS square footage** is rounded (%s of %s reported values are multiples of 500 sf; the most "
+               "common are %s) and missing for %s of %s CVS licenses.%s" % (
+                   M("cvs_sqft_round500"), M("cvs_sqft_reported"), M("cvs_common_sqft"), M("cvs_missing_sqft"),
+                   M("cvs_stores"), (" %s more square feet than PLUTO's whole building, so the share is capped at "
+                                     "100%%." % plural(len(over), "Tier B store reports", "Tier B stores report"))
+                   if over else ""))
+    out.append("- **Owner names** are shown with runs of spaces collapsed and trailing commas dropped; PLUTO's "
+               "exact string is kept in `pluto_lots.ownername_raw`. PLUTO was also queried for the %s lots that "
+               "rejected fallbacks pointed at (%s BBLs queried, %s lots returned) so each rejection can be audited; "
+               "those lots never enter the rankings.\n" % (M("pluto_audit_lots"), M("pluto_queried"), M("pluto_matched")))
     # --- provenance
     out.append("## Tools, APIs & data provenance\n")
-    prov = [[d["name"], d["endpoint"], d.get("catalog_notes", "")] for d in sig["data_sources"]]
-    out.append(md_table(["Dataset", "Endpoint", "Catalog notes"], prov))
+    prov = [[d["name"], d.get("endpoint") or "reference only", d.get("docs") or d.get("catalog") or "",
+             d.get("catalog_notes", "")] for d in sig["data_sources"]]
+    out.append(md_table(["Dataset", "Endpoint", "Docs / catalog", "Notes"], prov))
     out.append("\n- **Latest Starbucks inspection in the pull:** %s. DOHMH keeps only restaurants in active status, "
                "which is why it works as an open-store universe." % M("dohmh_latest_inspection"))
     out.append("- **HTTP policy:** %s s between calls, exponential backoff on 429/5xx, hard cap of %s calls per run. "
                "Every request is in the `http_log` table; every live response is saved in `data/raw/` with its "
                "SHA-256." % (DELAY_S, MAX_CALLS))
     out.append("- **Schema pre-flight:** field names are read from the live response headers before any query is "
-               "built; see `logs/preflight_schema_%s.json`." % ("live" if not mock else "mock"))
+               "built; see `logs/preflight_schema_%s.json` (PLUTO's ZIP field is `zipcode`, and its `bbl` is "
+               "number-typed)." % ("live" if not mock else "mock"))
     out.append("- **Libraries:** Python %s, duckdb %s, pandas %s, requests; no LLM APIs and no API keys.\n" % (
         m["_py"], m["_duckdb"], m["_pandas"]))
     # --- corporate context
@@ -307,11 +461,11 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
     for ch in ("SBUX", "CVS"):
         out.append("**%s**\n" % sig["chains"][ch]["name"])
         for s in sig["chains"][ch]["signals"]:
-            refs = " ".join("[%d]" % (m["_bib"].index(u) + 1) for u in s["sources"])
+            refs = " ".join("[%d]" % bibn(u) for u in s["sources"])
             out.append("- %s, %s: %s %s" % (s["date"], s["event"], " ".join(s["facts"]), refs))
         out.append("")
     out.append("Cited Manhattan closures (The Sun Papers [%d]): %s.\n" % (
-        m["_bib"].index(sig["chains"]["SBUX"]["closed_list_source"]) + 1,
+        bibn(sig["chains"]["SBUX"]["closed_list_source"]),
         "; ".join(c["as_printed"] for c in sig["chains"]["SBUX"]["closed_manhattan_sept_2026"])))
     # --- gaps / pushback
     out.append("## Known gaps & broker pushback prep\n")
@@ -322,17 +476,26 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
          "drops closed restaurants on its own schedule, so a later closure can still look open here."),
         ("\"Who is actually behind these LLCs?\"", "PLUTO shows the deed owner, and single-purpose LLCs hide the "
          "beneficial owner; ACRIS deed signatories and NYS DOS filings are the next step."),
-        ("\"Is PLUTO's retail area accurate?\"", "It is the city's estimate and can lag renovations, which is why "
-         "every row prints its exposure basis and proxies are labeled as estimates."),
+        ("\"Is that the store's share or the building's?\"", "For CVS it is the store's licensed square footage; for "
+         "Starbucks it is the building's retail share from PLUTO, which is what the spec asked for and is labeled "
+         "on every row."),
+    ]
+    if fragile:
+        qa.append(("\"Why is that lot your number one?\"", "Because PLUTO gives it no retail area, so the specified "
+                   "fallback counts all of its commercial space; with a %s sf proxy %s, while %s of the %s stay in "
+                   "the top %s." % (fi(SBUX_PROXY_SF), "; ".join(fragile), M("sens_top10_kept"), M("tier_b_rows"),
+                                     M("tier_b_rows"))))
+    qa += [
         ("\"Why drop condos?\"", "In a condo the retail unit is its own tax lot with its own owner, so the building's "
          "billing lot would point you at the wrong person."),
-        ("\"Why drop towers, REITs and institutions?\"", "One coffee bar or drugstore is a rounding error in their "
-         "income, and they rarely sell on anchor news."),
+        ("\"Why drop towers, REITs, institutions and tax-exempt owners?\"", "One coffee bar or drugstore is a "
+         "rounding error in their income, and they rarely sell on anchor news."),
         ("\"Isn't CVS opening stores again?\"", "Yes, CVS plans about 60 openings in 2026 [%d]; the risk here is the "
          "pharmacy chain's footprint under a standalone balance sheet after the split, not a confirmed closure "
-         "list." % (m["_bib"].index(sig["chains"]["CVS"]["signals"][2]["sources"][0]) + 1)),
+         "list." % bibn(sig["chains"]["CVS"]["signals"][2]["sources"][0])),
         ("\"Seven closures is a tiny sample.\"", "Agreed, which is why the sanity check reports a permutation "
-         "p-value instead of a headline."),
+         "p-value instead of a headline, and this one is not significant."
+         if not signif else "Agreed, which is why the sanity check reports a permutation p-value."),
         ("\"Starbucks licensed counters?\"", "DOHMH includes licensed stores in hotels, stores and campuses, where "
          "the landlord's lease is with the host, not Starbucks."),
         ("\"Straight-line distance?\"", "Yes, Haversine miles, not walking time, so an avenue block and a street "
@@ -346,13 +509,16 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
     if mock:
         out.append("- **Live data not yet pulled in this file.** Run `./run_live.sh`; if any endpoint errors, the "
                    "exact error lands in `pipeline_runs` and `http_log`.")
-    out.append("- **Cloud environment:** the build session ran on the Default environment, which blocks the NYC/NY "
-               "hosts; the project now uses \"Real-Estate Sourcing: Franchise Vertical\", which allows them.")
+    out.append("- **Cloud environment:** the first build session ran on the Default environment, which blocks the "
+               "NYC/NY hosts; the project now uses \"Real-Estate Sourcing: Franchise Vertical\", which allows them. "
+               "`./run_live.sh` re-pulls everything from a laptop in one command.")
     out.append("- **Web research:** search and page fetches worked, so every corporate fact above has a URL; one "
                "candidate source (qncnews.com) refused automated fetches and is not cited.")
     out.append("- **Closures in DOHMH:** %s of the %s cited closures still matched a DOHMH record; matches are "
-               "listed in the `closure_matches` table and removed from the open universe.\n" % (
+               "listed in the `closure_matches` table and removed from the open universe." % (
                    M("closures_in_dohmh"), M("closures_cited")))
+    out.append("- **Not verified on site:** whether any Tier A space has been re-let, and whether each Tier B store "
+               "is still trading today beyond its DOHMH or NYS record.\n")
     # --- loom
     out.append("## 60-second Loom walkthrough (open `report.html` in Chrome)\n")
     out.append("- **Step one, Pipeline Health (about 15 s):** \"Every stage is logged with row counts, match rates "
@@ -360,9 +526,9 @@ def build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc_reasons, ra
     out.append("- **Step two, Tier A then Tier B (about 30 s):** \"These are the private landlords whose Starbucks "
                "went dark in September, and these are the owners with the most to lose if Starbucks or CVS "
                "leaves next.\" Read one risk brief aloud.")
-    out.append("- **Step three, Caveats (about 15 s):** \"I don't have lease expirations, and here is what the "
-               "closure data says about cannibalization; this is a one-to-many origination screen, not a "
-               "valuation.\"\n")
+    out.append("- **Step three, Caveats (about 15 s):** \"I don't have lease expirations, the closure data does not "
+               "prove cannibalization yet, and the Starbucks shares are building-level; this is a one-to-many "
+               "origination screen, not a valuation.\"\n")
     # --- bibliography
     out.append("## Bibliography\n")
     for i, u in enumerate(m["_bib"], 1):
@@ -388,16 +554,17 @@ h2{font-size:19px;margin:36px 0 10px;padding-top:12px;border-top:1px solid var(-
 .tw{overflow-x:auto;border:1px solid var(--rule);border-radius:8px}table{border-collapse:collapse;width:100%;font-size:13px}
 th,td{padding:7px 9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--rule)}th{position:sticky;top:0;background:var(--surface-2);cursor:pointer;white-space:nowrap;user-select:none}
 th:after{content:" ↕";color:var(--ink-2);font-size:11px}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-td.brief{min-width:340px;max-width:520px}tr:last-child td{border-bottom:0}.muted{color:var(--ink-2)}.note{color:var(--ink-2);font-size:13px;margin:8px 0 0}
+tr.has-sub td{border-bottom:0;padding-bottom:3px}tr.sub td{color:var(--ink-2);font-size:12.5px;padding-top:0;padding-bottom:12px}tr.sub b{color:var(--ink);font-weight:600}tr:last-child td{border-bottom:0}.muted{color:var(--ink-2)}.note{color:var(--ink-2);font-size:13px;margin:8px 0 0}
 .status-ok{color:var(--ink)}.status-bad{color:var(--warn-ink);font-weight:600}code{background:var(--surface-2);padding:1px 4px;border-radius:4px}
 ol.bib{font-size:13px;color:var(--ink-2)}ol.bib a{color:var(--ink)}svg text{fill:var(--ink-2);font-size:12px}svg .lbl{fill:var(--ink)}
 """
 JS = """
 document.querySelectorAll('table.sortable').forEach(t=>{t.querySelectorAll('th').forEach((th,i)=>{th.addEventListener('click',()=>{
-const tb=t.tBodies[0],rs=[...tb.rows],d=th.dataset.d=th.dataset.d==='a'?'d':'a';
+const tb=t.tBodies[0],rs=[...tb.rows].filter(r=>!r.classList.contains('sub')),d=th.dataset.d=th.dataset.d==='a'?'d':'a';
+const kids=new Map(rs.map(r=>{const k=[];let n=r.nextElementSibling;while(n&&n.classList.contains('sub')){k.push(n);n=n.nextElementSibling}return [r,k]}));
 rs.sort((x,y)=>{const a=x.cells[i].dataset.v??x.cells[i].innerText,b=y.cells[i].dataset.v??y.cells[i].innerText;
 const na=parseFloat(a),nb=parseFloat(b);const c=(!isNaN(na)&&!isNaN(nb))?na-nb:String(a).localeCompare(String(b));return d==='a'?c:-c});
-rs.forEach(r=>tb.appendChild(r))})})});
+rs.forEach(r=>{tb.appendChild(r);kids.get(r).forEach(k=>tb.appendChild(k))})})})});
 """
 
 
@@ -406,23 +573,26 @@ def h(x):
 
 
 def html_table(cols, data, tid):
-    """cols: list of (header, key, kind) where kind in s|i|d|p|brief."""
-    th = "".join("<th>%s</th>" % h(c[0]) for c in cols)
+    """cols: list of (header, key, kind) where kind in s|i|d|p|1|status|subrow. A 'subrow' column is rendered as a
+    full-width line under its row (used for risk briefs) and moves with that row when the table is sorted."""
+    main = [c for c in cols if c[2] != "subrow"]
+    subs = [c for c in cols if c[2] == "subrow"]
+    th = "".join("<th>%s</th>" % h(c[0]) for c in main)
     body = []
     for r in data:
         tds = []
-        for _, k, kind in cols:
+        for _, k, kind in main:
             v = r.get(k)
-            if kind in ("i", "d", "p"):
-                disp = {"i": fi, "d": fd, "p": fp}[kind](v) + ("%" if kind == "p" and v is not None else "")
+            if kind in ("i", "d", "p", "1"):
+                disp = {"i": fi, "d": fd, "p": fp, "1": fp}[kind](v) + ("%" if kind == "p" and v is not None else "")
                 tds.append('<td class="n" data-v="%s">%s</td>' % ("" if v is None else v, h(disp)))
-            elif kind == "brief":
-                tds.append('<td class="brief">%s</td>' % h(v))
             elif kind == "status":
                 tds.append('<td class="%s">%s</td>' % ("status-ok" if v in ("ok", "partial") else "status-bad", h(v)))
             else:
                 tds.append("<td>%s</td>" % h(v))
-        body.append("<tr>%s</tr>" % "".join(tds))
+        body.append('<tr%s>%s</tr>' % (' class="has-sub"' if subs else "", "".join(tds)))
+        for head, k, _ in subs:
+            body.append('<tr class="sub"><td colspan="%d"><b>%s:</b> %s</td></tr>' % (len(main), h(head), h(r.get(k))))
     return '<div class="tw"><table class="sortable" id="%s"><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (
         tid, th, "".join(body))
 
@@ -461,7 +631,7 @@ def strip_plot(points, sc):
     return "".join(parts)
 
 
-def build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_fetch):
+def build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_fetch, geo_x):
     M = lambda k: m[k]["display"]
     mock = M("mode") == "mock"
     banner = ('<div class="banner mock">⚠️ MOCK_OFFLINE: NOT REAL DATA. Owners, BBLs, square footage, distances and '
@@ -482,18 +652,31 @@ def build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_
     a_cols = [("Closed store (as reported)", "closed_store_address", "s"), ("BBL", "bbl", "s"),
               ("Owner (PLUTO)", "ownername", "s"), ("Class", "bldgclass", "s"), ("Bldg sq ft", "bldgarea", "i"),
               ("Exposure basis", "exposure_basis", "s"), ("Share of bldg", "concentration_pct", "p"),
-              ("Sibling before closure (mi)", "nearest_sibling_mi_preclosure", "d"), ("Score", "exposure_score", "d"),
-              ("Risk brief", "risk_brief", "brief")]
+              ("Sibling before closure (mi)", "nearest_sibling_mi_preclosure", "d"), ("Score", "exposure_score", "1"),
+              ("Risk brief", "risk_brief", "subrow")]
     ax_cols = [("Closed store (as reported)", "as_printed", "s"), ("BBL", "bbl", "s"), ("Owner (PLUTO)", "ownername", "s"),
                ("Reason excluded", "reason", "s")]
-    b_cols = [("Rank", "rank", "i"), ("Chain", "chain_name", "s"), ("Address (PLUTO)", "pluto_address", "s"),
+    b_cols = [("Rank", "rank", "i"), ("Chain", "chain_name", "s"), ("Store address (lot address)", "addr", "s"),
               ("BBL", "bbl", "s"), ("Owner (PLUTO)", "ownername", "s"), ("Bldg sq ft", "bldgarea", "i"),
               ("Exposure basis", "exposure_basis", "s"), ("Share of bldg", "concentration_pct", "p"),
-              ("Nearest sibling (mi)", "nearest_sibling_mi", "d"), ("Concentration pts", "pts_concentration", "d"),
-              ("Cannibalization pts", "pts_cannibalization", "d"), ("Fit pts", "pts_building_fit", "d"),
-              ("Score", "exposure_score", "d"), ("Risk brief", "risk_brief", "brief")]
+              ("Nearest sibling (mi)", "nearest_sibling_mi", "d"), ("Score", "exposure_score", "1"),
+              ("Risk brief", "risk_brief", "subrow")]
+    b2_cols = [("Rank", "rank", "i"), ("Owner (PLUTO)", "ownername", "s"), ("Class", "bldgclass", "s"),
+               ("Basis level", "basis_level", "s"), ("Concentration pts", "pts_concentration", "1"),
+               ("Cannibalization pts", "pts_cannibalization", "1"), ("Fit pts", "pts_building_fit", "1"),
+               ("Score", "exposure_score", "1"),
+               ("Rank if comarea → %s sf proxy" % fi(SBUX_PROXY_SF), "rank_if_comarea_replaced_by_proxy", "i")]
     for r in tier_b:
         r["chain_name"] = CHAIN[r["chain"]]
+        r["addr"] = store_at(r)
+    geo_cols = [("Chain", "chain_name", "s"), ("Store", "store_id", "s"), ("Query sent", "query_short", "s"),
+                ("GeoSearch returned", "returned", "s"), ("Match type", "match_type", "s"), ("Reason", "reason", "s"),
+                ("Handling", "handling", "s")]
+    for x in geo_x:
+        x["chain_name"] = "Starbucks (closed)" if x["chain"] == "SBUX_CLOSED" else CHAIN.get(x["chain"], x["chain"])
+        x["query_short"] = x["query_text"].replace(", Manhattan, NY", "")
+        x["returned"] = (x["label"] or "no match").split(",")[0] + (
+            " (%s)" % x["borough"] if x.get("borough") and x["borough"] != "Manhattan" else "")
     sc_rows = [{"g": "Closed Sept 2026 (cited)", "n": sc.get("n_closed"), "med": sc.get("median_closed_mi"),
                 "mean": sc.get("mean_closed_mi"), "share": sc.get("pct_closed_within_quarter_mile")},
                {"g": "Open Manhattan Starbucks", "n": sc.get("n_open"), "med": sc.get("median_open_mi"),
@@ -512,9 +695,15 @@ def build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_
     caveats = ("<ul><li>Lease expirations are not public; this ranks exposure, not timing.</li>"
                "<li>Tier A covers only the cited Sept 2026 wave; DOHMH drops closed restaurants on its own schedule.</li>"
                "<li>PLUTO shows the deed owner; single-purpose LLCs mask beneficial owners.</li>"
-               "<li>PLUTO areas are city estimates; every row prints its exposure basis and proxies are labeled.</li>"
+               "<li>CVS shares use the store's NYS licensed area; Starbucks shares use the building's PLUTO retail "
+               "area (or commercial area when retail is 0), so they describe the building, not the store. %s of %s "
+               "Tier B rows stay in the top %s if the commercial-area step is swapped for the %s sf proxy.</li>"
+               "<li>GeoSearch fallback matches count only when house number and street match; rejected lookups are "
+               "listed in section 5.</li>"
                "<li>Distances are straight-line (Haversine), not walking time.</li>"
-               "<li>With seven closures, the sanity check is a signal, not proof; see the permutation p-value.</li></ul>")
+               "<li>With seven closures, the sanity check is a signal, not proof (permutation p = %s).</li></ul>" % (
+                   h(M("sens_top10_kept")), h(M("tier_b_rows")), h(M("tier_b_rows")), h(fi(SBUX_PROXY_SF)),
+                   h(M("sc_p_value"))))
     verdict = h(sc.get("verdict", "not computed"))
     pv = sc.get("permutation_p_one_sided")
     doc = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -525,9 +714,10 @@ def build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_
 <h2>1 · Pipeline health</h2>%s<p class="note">Every stage is wrapped by the logger in pipeline.py and stored in the pipeline_runs table of radar.duckdb. Click any header to sort.</p>
 <h2>2 · Tier A: Starbucks closed Sept 2026, private landlords</h2>%s<p class="note">Excluded from Tier A:</p>%s
 <h2>3 · Tier B: top exposed open-store landlords</h2>%s
-<p class="note">score = 100 × (%s·concentration + %s·cannibalization + %s·building fit). One row per lot, one lot per owner; closed-store lots excluded.</p>
+<p class="note">score = 100 × (%s·concentration + %s·cannibalization + %s·building fit). One row per lot, one lot per owner; closed-store lots excluded. CVS shares use the store's NYS licensed area; Starbucks shares are the building's PLUTO retail (or commercial) area.</p>
+<p class="note">Score breakdown and sensitivity: the last column re-ranks with the commercial-area fallback replaced by the %s sf proxy (%s of %s stay in the top %s).</p>%s
 <h2>4 · Empirical sanity check</h2><p><b>%s.</b> One-sided permutation p = %s (%s draws, seed %s).</p>%s%s
-<h2>5 · What was filtered out</h2>%s
+<h2>5 · What was filtered out</h2>%s<p class="note">GeoSearch lookups not used (no lot accepted):</p>%s
 <h2>6 · Caveats</h2>%s
 <h2>7 · Corporate context (verified)</h2>%s
 <h2>Sources</h2><ol class="bib">%s</ol>
@@ -535,8 +725,11 @@ def build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_
         CSS, h(M("run_id")), h(M("finished_utc")), banner, kpis,
         html_table(runs_cols, runs, "runs"), html_table(a_cols, tier_a, "tiera"), html_table(ax_cols, tier_a_x, "tierax"),
         html_table(b_cols, tier_b, "tierb"), W_CONCENTRATION, W_CANNIBALIZATION, W_FIT,
+        h(fi(SBUX_PROXY_SF)), h(M("sens_top10_kept")), h(M("tier_b_rows")), h(M("tier_b_rows")),
+        html_table(b2_cols, tier_b, "tierb2"),
         verdict, "%.3f" % pv if pv is not None else "n/a", fi(PERMUTATION_DRAWS), PERMUTATION_SEED,
         strip_plot(pts, sc), html_table(sc_cols, sc_rows, "sanity"), html_table(exc_cols, exc, "excl"),
+        html_table(geo_cols, geo_x, "geox"),
         caveats, "".join(signals), bib, JS)
     return doc
 
@@ -560,12 +753,14 @@ def main(db_path=os.path.join(HERE, "radar.duckdb")):
                 bib.append(d[key])
     m["_bib"] = bib
     overrides = load_overrides(meta["mode"])
+    fixed = [SIBLING_RADIUS_MI, 100, 2026, SBUX_PROXY_SF]
+    closure_text = [c["as_printed"] for c in sig["chains"]["SBUX"]["closed_manhattan_sept_2026"]]
     tier_a = rows(con, "SELECT * FROM tier_a ORDER BY exposure_score DESC, bbl")
     for r in tier_a:
-        r["risk_brief"] = overrides.get(r["bbl"]) or brief_tier_a(r)
+        r["risk_brief"], r["brief_source"] = pick_brief(overrides, r, brief_tier_a, fixed + closure_text)
     tier_b = rows(con, "SELECT * FROM tier_b_top10 ORDER BY rank")
     for r in tier_b:
-        r["risk_brief"] = overrides.get(r["bbl"]) or brief_tier_b(r)
+        r["risk_brief"], r["brief_source"] = pick_brief(overrides, r, brief_tier_b, fixed)
     tier_a_x = rows(con, "SELECT * FROM tier_a_excluded ORDER BY store_key")
     runs = rows(con, "SELECT * FROM pipeline_runs ORDER BY seq")
     sc_list = rows(con, "SELECT * FROM sanity_check")
@@ -575,6 +770,16 @@ def main(db_path=os.path.join(HERE, "radar.duckdb")):
                        ORDER BY 1, 3 DESC, 2""")
     pts = rows(con, """SELECT s.status, n.nn_preclosure_mi AS mi, s.store_address AS label FROM store_locations s
                        JOIN nearest_sibling n USING (chain, store_id) WHERE s.chain = 'SBUX' AND n.nn_preclosure_mi IS NOT NULL""")
+    geo_x = rows(con, """
+        SELECT g.*, s.coord_source FROM geosearch_exceptions g
+        LEFT JOIN store_locations s ON s.chain = CASE WHEN g.chain = 'SBUX_CLOSED' THEN 'SBUX' ELSE g.chain END
+                                   AND s.store_id = g.store_id
+        ORDER BY CASE g.chain WHEN 'SBUX_CLOSED' THEN 0 WHEN 'SBUX' THEN 1 ELSE 2 END, g.store_id""")
+    for x in geo_x:
+        cs = x.get("coord_source") or ""
+        loc = ("nearby point used for distances only" if cs.startswith("GeoSearch point") else
+               "location from %s" % cs if cs else "no location, so left out of distances")
+        x["handling"] = "no lot; " + loc
     raw_fetch = "fetch time unknown"
     idx = os.path.join(HERE, "data", "raw", "index.tsv")
     if meta["mode"] != "mock" and os.path.exists(idx):
@@ -587,8 +792,8 @@ def main(db_path=os.path.join(HERE, "radar.duckdb")):
                     [(k, v["display"], v["sql"]) for k, v in m.items() if not k.startswith("_")])
     con.execute("CREATE OR REPLACE TABLE risk_briefs (tier VARCHAR, bbl VARCHAR, brief VARCHAR, source VARCHAR)")
     con.executemany("INSERT INTO risk_briefs VALUES (?, ?, ?, ?)",
-                    [("A", r["bbl"], r["risk_brief"], "override" if r["bbl"] in overrides else "template") for r in tier_a] +
-                    [("B", r["bbl"], r["risk_brief"], "override" if r["bbl"] in overrides else "template") for r in tier_b])
+                    [("A", r["bbl"], r["risk_brief"], r["brief_source"]) for r in tier_a] +
+                    [("B", r["bbl"], r["risk_brief"], r["brief_source"]) for r in tier_b])
     con.execute("CREATE OR REPLACE TABLE tier_a_out AS SELECT t.*, b.brief AS risk_brief FROM tier_a t "
                 "JOIN risk_briefs b ON b.tier = 'A' AND b.bbl = t.bbl")
     con.execute("CREATE OR REPLACE TABLE tier_b_out AS SELECT t.*, b.brief AS risk_brief FROM tier_b_top10 t "
@@ -599,12 +804,12 @@ def main(db_path=os.path.join(HERE, "radar.duckdb")):
         mode, os.path.join(HERE, "top_10_landlords.csv")))
     con.execute("COPY (SELECT *, '%s' AS closure_source, '%s' AS data_mode FROM tier_a_out ORDER BY exposure_score DESC, bbl) "
                 "TO '%s' (HEADER, DELIMITER ',')" % (src, mode, os.path.join(HERE, "tier_a_closed_landlords.csv")))
-    brief = build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, raw_fetch)
+    brief = build_brief(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, raw_fetch, geo_x)
     old = os.path.join(HERE, "MORNING_BRIEF.md")
     with open(old, "w") as f:
         f.write(brief)
     with open(os.path.join(HERE, "report.html"), "w") as f:
-        f.write(build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_fetch))
+        f.write(build_report(con, m, sig, tier_a, tier_a_x, tier_b, runs, sc, exc, pts, raw_fetch, geo_x))
     con.close()
     print("wrote MORNING_BRIEF.md, report.html, top_10_landlords.csv, tier_a_closed_landlords.csv (mode=%s)" % mode)
 

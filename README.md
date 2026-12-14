@@ -26,7 +26,13 @@ python3 pipeline.py --mode mock                 # MOCK_OFFLINE synthetic fixture
 | `outputs.py` | Writes `MORNING_BRIEF.md`, `report.html`, `top_10_landlords.csv`, `tier_a_closed_landlords.csv` |
 | `verify.py` | Verification gate (pipeline health, BBL counts, hygiene, Tier A/B separation, independent distance recompute, brief traceability) |
 | `corporate_signals.json` | Layer 1: cited Starbucks and CVS facts, including the 7 Sept 2026 Manhattan closures |
+| `risk_brief_overrides.json` | The 2-sentence risk briefs, written by hand from the verified rows of the 2026-12-14 pull and keyed by BBL; `outputs.py` falls back to a generated brief for any row whose numbers no longer match |
+| `radar.duckdb` | Every table the brief cites (`pipeline_runs`, `geosearch_exceptions`, `tier_a`, `tier_b_top10`, `sanity_check`, `brief_metrics`, ...) |
+| `logs/` | Pre-flight schema dumps, the blocked cloud pre-flight, live-run console logs and data-quality notes |
 | `mock_fixture.py`, `fixtures/mock_offline/` | Synthetic fixture for offline testing; every owner is named `MOCK_OFFLINE …` |
 | `data/raw/` | Raw API responses from the live pull (when present), indexed in `data/raw/index.tsv` |
+
+GeoSearch rule: the spec's gate (confidence >= 0.8, borough Manhattan, valid PAD BBL) is kept, and because GeoSearch v2
+scores every `fallback` match 0.8, a fallback is accepted only when its house number and street equal the query's.
 
 No LLM APIs, no API keys. Python 3.9+, `duckdb`, `pandas`, `requests`.

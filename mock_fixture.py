@@ -62,13 +62,17 @@ def build():
             "retailarea": str(retailarea), "assesstot": str(int(bldgarea * rng.choice([60, 95, 140]))),
         }
 
-    def geocode(text, bbl, lat, lon, confidence=1.0, borough="Manhattan"):
+    def geocode(text, bbl, lat, lon, confidence=1.0, borough="Manhattan", match_type="exact", house=None):
+        """GeoSearch v2-shaped answer. house= makes GeoSearch return a different house number (a fallback)."""
+        q_house, _, q_street = text.split(",")[0].strip().partition(" ")
+        got_house = house if house is not None else q_house
         feats = [] if bbl is None else [{
             "type": "Feature",
             "geometry": {"type": "Point", "coordinates": [lon, lat]},
-            "properties": {"label": text.upper() + " (%s)" % TAG, "name": text.split(",")[0].upper(),
-                           "borough": borough, "confidence": confidence, "match_type": "exact",
-                           "addendum": {"pad": {"bbl": bbl, "bin": "9" + bbl[1:7]}}},
+            "properties": {"label": "%s %s, New York, NY, USA (%s)" % (got_house, q_street.upper(), TAG),
+                           "name": "%s %s" % (got_house, q_street.upper()), "housenumber": got_house,
+                           "street": q_street.upper(), "borough": borough, "confidence": confidence,
+                           "match_type": match_type, "addendum": {"pad": {"bbl": bbl, "bin": "9" + bbl[1:7]}}},
         }]
         geo[text] = {"type": "FeatureCollection", "features": feats}
 
@@ -78,7 +82,12 @@ def build():
         b = _bbl(9990, i + 1)
         closed_bbls[c["store_key"]] = b
         lat, lon = _point(rng, rng.uniform(0.0, 0.45))
-        geocode("%s, Manhattan, NY" % c["address"], b, lat, lon)
+        if c["store_key"] == "C5":                          # fallback two doors down: no lot, point kept for distance
+            geocode("%s, Manhattan, NY" % c["address"], b, lat, lon, confidence=0.8, match_type="fallback",
+                    house=str(int(c["house"]) + 2))
+        else:
+            geocode("%s, Manhattan, NY" % c["address"], b, lat, lon,
+                    **({"confidence": 0.8, "match_type": "fallback"} if c["store_key"] == "C7" else {}))
         if c["store_key"] == "C6":                          # the pre-flight probe text from the spec
             geocode("125 Chambers St Manhattan NY", b, lat, lon)
         cls, area = "K1", None
@@ -155,6 +164,10 @@ def build():
             geocode(text, None, 0, 0)                       # GeoSearch returns nothing
         elif i == 22:
             geocode(text, b, lat, lon, confidence=0.71)     # below 0.8 -> exception
+        elif i == 26:                                       # fallback to a far-away house number -> rejected
+            geocode(text, b, lat, lon, confidence=0.8, match_type="fallback", house=str(int(num) + 1700))
+        elif i == 27:                                       # fallback with the same house and street -> accepted
+            geocode(text, b, lat, lon, confidence=0.8, match_type="fallback")
         else:
             geocode(text, b, lat, lon, confidence=rng.choice([0.86, 0.93, 1.0]))
         nys.append({

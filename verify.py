@@ -36,6 +36,7 @@ SPEC_CONSTANTS = {
     0.2: "HTTP delay seconds (spec)", 150: "HTTP call cap (spec)", 429: "HTTP status", 403: "HTTP status (proxy)",
     256: "SHA-256", 100: "score scale / 100% cap", 1: "cap at 1", 10: "Top 10 (spec)", 15: "Loom step seconds",
     30: "Loom step seconds", 60: "60-second Loom (spec)", 7: "seven cited closures",
+    500: "NYS square-footage rounding check (multiples of 500 sf)",
 }
 
 lines = []
@@ -114,6 +115,15 @@ def main(paste):
         ok &= purity
         ok &= check(len(bbls) >= 15 and fmt_ok, "%s unique 10-digit Manhattan BBLs >= 15" % chain, "%d resolved%s" % (
             len(bbls), " (MOCK_OFFLINE)" if mode == "mock" else ""))
+
+    geo = q("SELECT match_type, query_house, query_street, returned_housenumber, returned_street, confidence, borough "
+            "FROM geosearch_results")
+    bad_geo = [g for g in geo if not (
+        g[5] >= P.GEOSEARCH_MIN_CONFIDENCE and g[6] == "Manhattan" and (
+            g[0] == "exact" or (P.norm_house(g[1]) == P.norm_house(g[3]) and P.norm_street(g[2]) == P.norm_street(g[4])
+                                and P.norm_house(g[1]) != "")))]
+    ok &= check(geo and not bad_geo, "every accepted geocode is exact, or a fallback whose house number and street "
+                "equal the query", "%d accepted, %d violations" % (len(geo), len(bad_geo)))
 
     # 3 ------------------------------------------------------------------------------------------
     say("\n# 3 Tier B hygiene")
@@ -220,7 +230,8 @@ def main(paste):
         cols = [d[0] for d in cur.description]
         for row in cur.fetchall():
             r = dict(zip(cols, row))
-            pool = allowed_from([v for k, v in r.items() if k != "risk_brief"]) | {P.SIBLING_RADIUS_MI, 100.0, 2026.0}
+            pool = allowed_from([v for k, v in r.items() if k != "risk_brief"]) | {
+                P.SIBLING_RADIUS_MI, 100.0, 2026.0, float(P.SBUX_PROXY_SF)}
             if r.get("closure_key"):
                 pool |= allowed_from([c["as_printed"] for c in sig["chains"]["SBUX"]["closed_manhattan_sept_2026"]])
             for tok, val, dec in nums(r["risk_brief"]):
@@ -230,11 +241,15 @@ def main(paste):
 
     # every other number in the brief must trace to DuckDB, corporate_signals.json, or a named spec constant
     pool = allowed_from([d for _, d, _ in q("SELECT metric, value_display, sql FROM brief_metrics")])
-    for t in ("tier_a_out", "tier_b_out", "tier_a_excluded", "sanity_check", "run_meta", "pipeline_runs"):
+    for t in ("tier_a_out", "tier_b_out", "tier_a_excluded", "sanity_check", "run_meta", "pipeline_runs",
+              "geosearch_exceptions"):
         cur = con.execute("SELECT * FROM %s" % t)
         for row in cur.fetchall():
             pool |= allowed_from(list(row))
     pool |= allowed_from([json.dumps(sig)])
+    idx = os.path.join(HERE, "data", "raw", "index.tsv")
+    if mode != "mock" and os.path.exists(idx):                     # fetch timestamps quoted in the banner
+        pool |= allowed_from([ln.split("\t")[0] for ln in open(idx) if ln.strip()])
     pool |= {float(k) for k in SPEC_CONSTANTS}
     text = re.sub(URL, " ", body)
     text = re.sub(r"^\s*\d+\.\s", " ", text, flags=re.M)          # ordered-list markers in the bibliography

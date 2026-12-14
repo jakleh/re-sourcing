@@ -19,10 +19,12 @@
        }
       },
       "borough": "Manhattan",
-      "confidence": 1.0,
-      "label": "100 WILLIAM ST, MANHATTAN, NY (MOCK_OFFLINE)",
-      "match_type": "exact",
-      "name": "100 WILLIAM ST"
+      "confidence": 0.8,
+      "housenumber": "102",
+      "label": "102 WILLIAM ST, New York, NY, USA (MOCK_OFFLINE)",
+      "match_type": "fallback",
+      "name": "102 WILLIAM ST",
+      "street": "WILLIAM ST"
      },
      "type": "Feature"
     }
@@ -48,9 +50,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "11 PENN PLAZA, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "11",
+      "label": "11 PENN PLAZA, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "11 PENN PLAZA"
+      "name": "11 PENN PLAZA",
+      "street": "PENN PLAZA"
      },
      "type": "Feature"
     }
@@ -76,9 +80,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "125 CHAMBERS ST MANHATTAN NY (MOCK_OFFLINE)",
+      "housenumber": "125",
+      "label": "125 CHAMBERS ST MANHATTAN NY, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "125 CHAMBERS ST MANHATTAN NY"
+      "name": "125 CHAMBERS ST MANHATTAN NY",
+      "street": "CHAMBERS ST MANHATTAN NY"
      },
      "type": "Feature"
     }
@@ -104,9 +110,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "125 CHAMBERS ST, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "125",
+      "label": "125 CHAMBERS ST, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "125 CHAMBERS ST"
+      "name": "125 CHAMBERS ST",
+      "street": "CHAMBERS ST"
      },
      "type": "Feature"
     }
@@ -131,10 +139,12 @@
        }
       },
       "borough": "Manhattan",
-      "confidence": 1.0,
-      "label": "125 ST. MARKS PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
-      "match_type": "exact",
-      "name": "125 ST. MARKS PLACE"
+      "confidence": 0.8,
+      "housenumber": "125",
+      "label": "125 ST. MARKS PLACE, New York, NY, USA (MOCK_OFFLINE)",
+      "match_type": "fallback",
+      "name": "125 ST. MARKS PLACE",
+      "street": "ST. MARKS PLACE"
      },
      "type": "Feature"
     }
@@ -160,9 +170,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "15 CARLISLE ST, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "15",
+      "label": "15 CARLISLE ST, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "15 CARLISLE ST"
+      "name": "15 CARLISLE ST",
+      "street": "CARLISLE ST"
      },
      "type": "Feature"
     }
@@ -188,9 +200,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.94,
-      "label": "205 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "205",
+      "label": "205 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "205 FIXTURE AVENUE"
+      "name": "205 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -216,9 +230,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.62,
-      "label": "211 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "211",
+      "label": "211 TEST BOULEVARD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "211 TEST BOULEVARD"
+      "name": "211 TEST BOULEVARD",
+      "street": "TEST BOULEVARD"
      },
      "type": "Feature"
     }
@@ -244,9 +260,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.94,
-      "label": "217 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "217",
+      "label": "217 MOCK STREET, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "217 MOCK STREET"
+      "name": "217 MOCK STREET",
+      "street": "MOCK STREET"
      },
      "type": "Feature"
     }
@@ -272,9 +290,11 @@
       },
       "borough": "Bronx",
       "confidence": 1.0,
-      "label": "223 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "223",
+      "label": "223 MOCK STREET, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "223 MOCK STREET"
+      "name": "223 MOCK STREET",
+      "street": "MOCK STREET"
      },
      "type": "Feature"
     }
@@ -300,9 +320,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.94,
-      "label": "229 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "229",
+      "label": "229 TEST BOULEVARD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "229 TEST BOULEVARD"
+      "name": "229 TEST BOULEVARD",
+      "street": "TEST BOULEVARD"
      },
      "type": "Feature"
     }
@@ -328,9 +350,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.86,
-      "label": "300 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "300",
+      "label": "300 SYNTHETIC PLACE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "300 SYNTHETIC PLACE"
+      "name": "300 SYNTHETIC PLACE",
+      "street": "SYNTHETIC PLACE"
      },
      "type": "Feature"
     }
@@ -356,9 +380,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "301 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "301",
+      "label": "301 SYNTHETIC PLACE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "301 SYNTHETIC PLACE"
+      "name": "301 SYNTHETIC PLACE",
+      "street": "SYNTHETIC PLACE"
      },
      "type": "Feature"
     }
@@ -384,9 +410,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.93,
-      "label": "302 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "302",
+      "label": "302 TEST BOULEVARD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "302 TEST BOULEVARD"
+      "name": "302 TEST BOULEVARD",
+      "street": "TEST BOULEVARD"
      },
      "type": "Feature"
     }
@@ -412,9 +440,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.86,
-      "label": "303 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "303",
+      "label": "303 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "303 FIXTURE AVENUE"
+      "name": "303 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -440,9 +470,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.86,
-      "label": "304 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "304",
+      "label": "304 SYNTHETIC PLACE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "304 SYNTHETIC PLACE"
+      "name": "304 SYNTHETIC PLACE",
+      "street": "SYNTHETIC PLACE"
      },
      "type": "Feature"
     }
@@ -468,9 +500,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.86,
-      "label": "305 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "305",
+      "label": "305 SYNTHETIC PLACE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "305 SYNTHETIC PLACE"
+      "name": "305 SYNTHETIC PLACE",
+      "street": "SYNTHETIC PLACE"
      },
      "type": "Feature"
     }
@@ -496,9 +530,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.93,
-      "label": "306 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "306",
+      "label": "306 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "306 FIXTURE AVENUE"
+      "name": "306 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -524,9 +560,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "307 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "307",
+      "label": "307 MOCK STREET, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "307 MOCK STREET"
+      "name": "307 MOCK STREET",
+      "street": "MOCK STREET"
      },
      "type": "Feature"
     }
@@ -552,9 +590,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.93,
-      "label": "308 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "308",
+      "label": "308 TEST BOULEVARD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "308 TEST BOULEVARD"
+      "name": "308 TEST BOULEVARD",
+      "street": "TEST BOULEVARD"
      },
      "type": "Feature"
     }
@@ -580,9 +620,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "309 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "309",
+      "label": "309 SYNTHETIC PLACE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "309 SYNTHETIC PLACE"
+      "name": "309 SYNTHETIC PLACE",
+      "street": "SYNTHETIC PLACE"
      },
      "type": "Feature"
     }
@@ -608,9 +650,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "310 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "310",
+      "label": "310 TEST BOULEVARD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "310 TEST BOULEVARD"
+      "name": "310 TEST BOULEVARD",
+      "street": "TEST BOULEVARD"
      },
      "type": "Feature"
     }
@@ -636,9 +680,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "311 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "311",
+      "label": "311 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "311 FIXTURE AVENUE"
+      "name": "311 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -664,9 +710,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.86,
-      "label": "312 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "312",
+      "label": "312 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "312 FIXTURE AVENUE"
+      "name": "312 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -692,9 +740,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.93,
-      "label": "313 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "313",
+      "label": "313 SAMPLE ROAD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "313 SAMPLE ROAD"
+      "name": "313 SAMPLE ROAD",
+      "street": "SAMPLE ROAD"
      },
      "type": "Feature"
     }
@@ -724,9 +774,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.93,
-      "label": "315 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "315",
+      "label": "315 TEST BOULEVARD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "315 TEST BOULEVARD"
+      "name": "315 TEST BOULEVARD",
+      "street": "TEST BOULEVARD"
      },
      "type": "Feature"
     }
@@ -752,9 +804,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "316 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "316",
+      "label": "316 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "316 FIXTURE AVENUE"
+      "name": "316 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -780,9 +834,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "317 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "317",
+      "label": "317 SAMPLE ROAD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "317 SAMPLE ROAD"
+      "name": "317 SAMPLE ROAD",
+      "street": "SAMPLE ROAD"
      },
      "type": "Feature"
     }
@@ -808,9 +864,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "318 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "318",
+      "label": "318 MOCK STREET, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "318 MOCK STREET"
+      "name": "318 MOCK STREET",
+      "street": "MOCK STREET"
      },
      "type": "Feature"
     }
@@ -836,9 +894,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "319 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "319",
+      "label": "319 SAMPLE ROAD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "319 SAMPLE ROAD"
+      "name": "319 SAMPLE ROAD",
+      "street": "SAMPLE ROAD"
      },
      "type": "Feature"
     }
@@ -864,9 +924,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "320 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "320",
+      "label": "320 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "320 FIXTURE AVENUE"
+      "name": "320 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -892,9 +954,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.86,
-      "label": "321 TEST BOULEVARD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "321",
+      "label": "321 TEST BOULEVARD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "321 TEST BOULEVARD"
+      "name": "321 TEST BOULEVARD",
+      "street": "TEST BOULEVARD"
      },
      "type": "Feature"
     }
@@ -920,9 +984,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.71,
-      "label": "322 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "322",
+      "label": "322 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "322 FIXTURE AVENUE"
+      "name": "322 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -948,9 +1014,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "323 SYNTHETIC PLACE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "323",
+      "label": "323 SYNTHETIC PLACE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "323 SYNTHETIC PLACE"
+      "name": "323 SYNTHETIC PLACE",
+      "street": "SYNTHETIC PLACE"
      },
      "type": "Feature"
     }
@@ -976,9 +1044,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "324 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "324",
+      "label": "324 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "324 FIXTURE AVENUE"
+      "name": "324 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
@@ -1004,9 +1074,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.93,
-      "label": "325 MOCK STREET, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "325",
+      "label": "325 MOCK STREET, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "325 MOCK STREET"
+      "name": "325 MOCK STREET",
+      "street": "MOCK STREET"
      },
      "type": "Feature"
     }
@@ -1031,10 +1103,12 @@
        }
       },
       "borough": "Manhattan",
-      "confidence": 0.93,
-      "label": "326 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
-      "match_type": "exact",
-      "name": "326 SAMPLE ROAD"
+      "confidence": 0.8,
+      "housenumber": "2026",
+      "label": "2026 SAMPLE ROAD, New York, NY, USA (MOCK_OFFLINE)",
+      "match_type": "fallback",
+      "name": "2026 SAMPLE ROAD",
+      "street": "SAMPLE ROAD"
      },
      "type": "Feature"
     }
@@ -1046,8 +1120,8 @@
     {
      "geometry": {
       "coordinates": [
-       -73.965446,
-       40.79441
+       -73.969903,
+       40.792837
       ],
       "type": "Point"
      },
@@ -1059,23 +1133,25 @@
        }
       },
       "borough": "Manhattan",
-      "confidence": 0.93,
-      "label": "327 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
-      "match_type": "exact",
-      "name": "327 FIXTURE AVENUE"
+      "confidence": 0.8,
+      "housenumber": "327",
+      "label": "327 FIXTURE AVENUE, New York, NY, USA (MOCK_OFFLINE)",
+      "match_type": "fallback",
+      "name": "327 FIXTURE AVENUE",
+      "street": "FIXTURE AVENUE"
      },
      "type": "Feature"
     }
    ],
    "type": "FeatureCollection"
   },
-  "328 SAMPLE ROAD, Manhattan, NY": {
+  "328 TEST BOULEVARD, Manhattan, NY": {
    "features": [
     {
      "geometry": {
       "coordinates": [
-       -73.962969,
-       40.796254
+       -73.962231,
+       40.793595
       ],
       "type": "Point"
      },
@@ -1087,23 +1163,25 @@
        }
       },
       "borough": "Manhattan",
-      "confidence": 0.86,
-      "label": "328 SAMPLE ROAD, MANHATTAN, NY (MOCK_OFFLINE)",
+      "confidence": 1.0,
+      "housenumber": "328",
+      "label": "328 TEST BOULEVARD, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "328 SAMPLE ROAD"
+      "name": "328 TEST BOULEVARD",
+      "street": "TEST BOULEVARD"
      },
      "type": "Feature"
     }
    ],
    "type": "FeatureCollection"
   },
-  "329 FIXTURE AVENUE, Manhattan, NY": {
+  "329 SYNTHETIC PLACE, Manhattan, NY": {
    "features": [
     {
      "geometry": {
       "coordinates": [
-       -73.965436,
-       40.797931
+       -73.962061,
+       40.79573
       ],
       "type": "Point"
      },
@@ -1116,9 +1194,11 @@
       },
       "borough": "Manhattan",
       "confidence": 0.86,
-      "label": "329 FIXTURE AVENUE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "329",
+      "label": "329 SYNTHETIC PLACE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "329 FIXTURE AVENUE"
+      "name": "329 SYNTHETIC PLACE",
+      "street": "SYNTHETIC PLACE"
      },
      "type": "Feature"
     }
@@ -1144,9 +1224,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "50 LEXINGTON AVE, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "50",
+      "label": "50 LEXINGTON AVE, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "50 LEXINGTON AVE"
+      "name": "50 LEXINGTON AVE",
+      "street": "LEXINGTON AVE"
      },
      "type": "Feature"
     }
@@ -1172,9 +1254,11 @@
       },
       "borough": "Manhattan",
       "confidence": 1.0,
-      "label": "99 WALL ST, MANHATTAN, NY (MOCK_OFFLINE)",
+      "housenumber": "99",
+      "label": "99 WALL ST, New York, NY, USA (MOCK_OFFLINE)",
       "match_type": "exact",
-      "name": "99 WALL ST"
+      "name": "99 WALL ST",
+      "street": "WALL ST"
      },
      "type": "Feature"
     }

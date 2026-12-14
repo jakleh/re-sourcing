@@ -576,8 +576,8 @@
    "establishment_type": "JAC",
    "georeference": {
     "coordinates": [
-     -73.965446,
-     40.79441
+     -73.969903,
+     40.792837
     ],
     "type": "Point"
    },
@@ -597,16 +597,16 @@
    "establishment_type": "JAC",
    "georeference": {
     "coordinates": [
-     -73.962969,
-     40.796254
+     -73.962231,
+     40.793595
     ],
     "type": "Point"
    },
    "license_number": "99900029",
    "operation_type": "Store",
-   "square_footage": "14500",
+   "square_footage": "11000",
    "state": "NY",
-   "street_name": "SAMPLE ROAD",
+   "street_name": "TEST BOULEVARD",
    "street_number": "328",
    "zip_code": "99999"
   },
@@ -618,16 +618,16 @@
    "establishment_type": "JAC",
    "georeference": {
     "coordinates": [
-     -73.965436,
-     40.797931
+     -73.962061,
+     40.79573
     ],
     "type": "Point"
    },
    "license_number": "99900030",
    "operation_type": "Store",
-   "square_footage": "8900",
+   "square_footage": "11000",
    "state": "NY",
-   "street_name": "FIXTURE AVENUE",
+   "street_name": "SYNTHETIC PLACE",
    "street_number": "329",
    "zip_code": "99999"
   },
