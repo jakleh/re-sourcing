@@ -1,0 +1,9 @@
+{
+ "Date": "Mon, 14 Dec 2026 04:44:16 GMT",
+ "X-SODA2-Fields": "[\"bbl\",\"address\",\"zipcode\",\"ownername\",\"ownertype\",\"bldgclass\",\"numfloors\",\"unitsres\",\"bldgarea\",\"comarea\",\"retailarea\",\"assesstot\"]",
+ "X-SODA2-Types": "[\"number\",\"text\",\"number\",\"text\",\"text\",\"text\",\"number\",\"number\",\"number\",\"number\",\"number\",\"number\"]",
+ "X-SODA2-Data-Out-Of-Date": "false",
+ "X-SODA2-Truth-Last-Modified": "Mon, 23 Nov 2026 20:31:37 GMT",
+ "X-SODA2-Secondary-Last-Modified": "Mon, 23 Nov 2026 20:31:37 GMT",
+ "Last-Modified": "Mon, 23 Nov 2026 20:31:37 GMT"
+}
