@@ -1,0 +1,9 @@
+{
+ "Date": "Mon, 14 Dec 2026 04:41:28 GMT",
+ "X-SODA2-Fields": "[\"camis\",\"dba\",\"boro\",\"building\",\"street\",\"zipcode\",\"phone\",\"cuisine_description\",\"inspection_date\",\"action\",\"violation_code\",\"violation_description\",\"critical_flag\",\"score\",\"grade\",\"grade_date\",\"record_date\",\"inspection_type\",\"latitude\",\"longitude\",\"community_board\",\"council_district\",\"census_tract\",\"bin\",\"bbl\",\"nta\",\"location\",\":@computed_region_f5dn_yrer\",\":@computed_region_yeji_bk3q\",\":@computed_region_sbqj_enih\",\":@computed_region_92fq_4b7q\"]",
+ "X-SODA2-Types": "[\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"floating_timestamp\",\"text\",\"text\",\"text\",\"text\",\"number\",\"text\",\"floating_timestamp\",\"floating_timestamp\",\"text\",\"number\",\"number\",\"text\",\"text\",\"text\",\"text\",\"text\",\"text\",\"point\",\"number\",\"number\",\"number\",\"number\"]",
+ "X-SODA2-Data-Out-Of-Date": "false",
+ "X-SODA2-Truth-Last-Modified": "Fri, 11 Dec 2026 23:18:00 GMT",
+ "X-SODA2-Secondary-Last-Modified": "Fri, 11 Dec 2026 23:18:00 GMT",
+ "Last-Modified": "Fri, 11 Dec 2026 23:18:00 GMT"
+}
