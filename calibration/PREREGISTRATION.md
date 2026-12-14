@@ -172,3 +172,79 @@ request (`acris_master_other_offices`) added every other office, and the whole p
 The Addendum A test first gave 1.95x (p = 0.1453) and now gives 1.29x (p = 0.4865); the decision, NOT SUPPORTED, is the
 same. No rule, threshold or window above changed, and no primary verdict changed; table `recording_office_fix` lists
 every affected number as first computed and as corrected.
+
+## Addendum B (2026-12-14): sweep of cut points, signs and combining rules (post-hoc)
+
+Committed before any cell below was computed with the real SOLD / UNSOLD labels. The sweep code
+(`stage9_sweep.py`) is committed with it and had only been run on randomly shuffled labels.
+
+**Why.** Jake asked how the cut points were chosen. None was derived from data or from a primary source. The Axis A
+rule (at least 1 Class-1 / stop-work filing, or at least 3 filings in total), the 4-10 year refinancing wall, the $1M
+floor and the 545/180-day window come from the spec, which gave the Axis A rule as its example. The 15-year long-hold
+cut-off was chosen at pre-registration. This addendum asks whether other cut points, other ways of combining the
+components, or the opposite sign would have given a stronger indicator. A correction for the search keeps a lucky cell
+from passing as one.
+
+**Already seen when this was written.** Every number in the brief: the 13 primary rows, the 9 held-out replication
+rows, the Addendum A follow-up and the recording-office correction. In addition, while answering the question, one
+descriptive table of the primary sample: buildings by `severe_total_win` bin (0, 1, 2, 3, 4-5, 6-10, 11+) and cohort.
+No other cell below had been computed.
+
+**Samples.** Selection uses the primary sample: 150 SOLD and 200 UNSOLD, all buildings. The test uses the held-out
+sample: 437 SOLD_HOLDOUT and 583 UNSOLD_HOLDOUT, once per axis. The windows, records and features are those already in
+`calibration.duckdb`; no new data is pulled.
+
+**Grid, Axis A** (filings dated inside [T0 - 545d, T0 - 180d]). E = `dob_ecb_count_win` (ECB, any severity), E1 =
+`ecb_class1_swo_win`, D = `dob_haz_viol_win`, H = `hpd_class_c_win`, and k in {1, 2, 3, 5, 10}:
+
+1. Single components: E >= k, E1 >= k, D >= k, H >= k (20 cells).
+2. Sum of all filings: E + D + H >= k (5 cells; k = 3 is the current `severe_total_win >= 3`).
+3. Sum of severe filings only: E1 + D + H >= k (5 cells).
+4. Breadth, the multiplicative form: at least m of the three sources have a filing (E >= 1, D >= 1, H >= 1), m in
+   {2, 3}. m = 3 is the same as E x D x H > 0 (2 cells).
+5. Current composite form: E1 + D >= 1 OR E + D + H >= k, k in {2, 3, 5, 10} (4 cells; k = 3 is `signal_A`; k = 1
+   would repeat cell 2 with k = 1).
+
+36 cells.
+
+**Grid, Axis B2** (as of obs = T0 - 180d). age = years from the most recent MTGE, M&CON or AGMT of at least $1M
+(searched back to 2014-01-01) to obs; age_m = the same for MTGE only; both computed from the recorded dates, as in
+Stage 3. Hold uses the most recent DEED of at least $1M (searched back to 2009-01-01).
+
+1. Refinancing band, all financing types: lo <= age <= hi, lo in {2, 3, 4, 5}, hi in {7, 8, 10, 12} (16 cells;
+   (4, 10) is `refi_wall`).
+2. Refinancing band, MTGE only: the same 16 bands on age_m (16 cells; (4, 10) is `refi_wall_mtge_only`).
+3. Hold: no DEED of at least $1M recorded in the h years before obs (no deed on record counts as none), h in
+   {3, 5, 10, 15}, with h years = round(h x 365.25) days (4 cells; h = 15 is `long_hold`).
+4. The current combination and two alternatives: refi(4, 10) OR hold(15) (= `signal_B2`), refi(4, 10) AND hold(15),
+   refi(4, 10) AND NOT hold(15) (3 cells).
+
+39 cells.
+
+Axis B1 is not swept. Its primary population is 38 linked sales and 184 linked controls, sibling violations were never
+pulled for held-out buildings, and its sibling-sale half was tested in Addendum A.
+
+**Statistic per cell.** The 2x2 table, lift with Katz CI, odds ratio with Woolf CI, two-sided Fisher p, and
+z = ln(OR) / SE(ln OR) (Woolf; Haldane-Anscombe +0.5 on every cell if any cell is 0). z > 0 means the rule fires more
+often among sales and z < 0 less often, so both signs of every cell are read from the same table. A cell is eligible
+only if at least 10 primary buildings trigger and at least 10 do not.
+
+**Search correction, per axis.** 10,000 permutations of the SOLD / UNSOLD labels across the 350 primary buildings
+(numpy `default_rng(42)`, `permuted` along each row of a 10,000 x 350 tile of the labels). For each permutation,
+T = the largest |z| over the axis's eligible cells. Each eligible cell's family-wise p = (1 + the number of permutations
+with T >= |z| - 1e-9) / 10,001 (single-step maxT, Westfall-Young). A cell with family-wise p < 0.05 beats what the
+search finds in noise.
+
+**Winner and held-out test.** Per axis, the winner is the eligible cell with the largest positive z, the strongest
+indicator that a building sells. Ties go to the cell with more triggered buildings, then to the first in grid order.
+Only the winner's rule is computed on the held-out sample, and it is judged by the original kill-test rule: PASS if
+lift >= 2.5 AND Fisher p < 0.05 AND at least 10 buildings triggered; FAIL (KILL) if lift < 1.5; otherwise
+WEAK / MIXED. Holm-adjusted p across the two held-out tests is reported alongside. Cells with z < 0 are the sign check:
+they are reported with their family-wise p, and none is computed on the held-out sample. If an axis has no eligible
+cell with z > 0, it has no winner.
+
+**What it can and cannot change.** The pre-registered verdicts stay as they are. A held-out PASS would make the winning
+rule a candidate signal for forward use, labeled post-hoc; it would not turn a primary FAIL into a PASS. Some held-out
+numbers were already known: if the winner is one of the existing replication rows (E1 >= 1, E + D + H >= 3, H >= 1,
+`signal_A`, refi (4, 10) either type, hold 15, `signal_B2`), its held-out result was in the brief before this addendum,
+and the brief will say so. Every cell is reported, in `sweep_grid.csv` and the database.
