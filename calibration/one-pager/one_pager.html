@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Do public filings flag Manhattan sales early? A tested answer for BKREA</title>
+<style>
+:root { --ink:#1b1f24; --muted:#59636e; --rule:#d0d7de; --accent:#1f4e79; --wash:#f3f6f9; --paper:#ffffff; }
+@media screen and (prefers-color-scheme: dark) {
+  :root { --ink:#e6e9ed; --muted:#9aa4ae; --rule:#3a424b; --accent:#8cb8e6; --wash:#1d242c; --paper:#14191f; }
+}
+@page { size: Letter; margin: 0.4in 0.5in 0.36in 0.5in; }
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0 auto; max-width: 7.5in; padding: 0.35in 0 0.5in; color: var(--ink); background: var(--paper);
+  font: 8.9pt/1.34 Inter, "Helvetica Neue", Helvetica, Arial, sans-serif; }
+@media print { body { padding: 0; max-width: none; } }
+h1 { font-size: 14.2pt; line-height: 1.2; margin: 0 0 3pt; color: var(--accent); letter-spacing: -0.1pt; }
+h1 + p { color: var(--muted); font-size: 7.9pt; margin: 0 0 6pt; padding-bottom: 5pt; border-bottom: 1.2pt solid var(--accent); }
+h2 { font-size: 9.6pt; margin: 8pt 0 2.5pt; color: var(--accent); text-transform: uppercase; letter-spacing: 0.35pt; }
+p { margin: 0 0 4pt; }
+p.bottom-line { background: var(--wash); border-left: 3pt solid var(--accent); padding: 5pt 7pt; margin: 0 0 4pt; }
+ul, ol { margin: 0 0 4pt; padding-left: 14pt; }
+li { margin: 0 0 1.6pt; }
+table { width: 100%; border-collapse: collapse; margin: 4pt 0 4pt; font-size: 8pt; line-height: 1.25; }
+th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1pt solid var(--ink); padding: 2pt 4pt; }
+td { border-bottom: 0.5pt solid var(--rule); padding: 2.2pt 4pt; vertical-align: top; }
+th:nth-child(2), th:nth-child(3), td:nth-child(2), td:nth-child(3) { white-space: nowrap; }
+tr.exploratory td { color: var(--muted); }
+td:first-child { width: 54%; }
+code { font: 0.94em "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace; }
+sup.ref { font-size: 0.72em; line-height: 0; color: var(--accent); margin-left: 0.5pt; }
+hr { border: 0; border-top: 0.6pt solid var(--rule); margin: 7pt 0 4pt; }
+.sources { font-size: 6.9pt; line-height: 1.3; color: var(--muted); margin: 0; }
+.sources b { color: var(--ink); font-weight: 600; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 1.5pt; }
+</style>
+</head>
+<body>
+<h1>Do public filings flag Manhattan sales early? A tested answer for BKREA</h1>
+<p>Prepared by Jake for Bob Knakal, BKREA · December 2026 · Public data only; every figure is checked by script against its source&#160;<sup class="ref">[1]</sup></p>
+<p class="bottom-line"><strong>Bottom line.</strong> Public filings flag Manhattan sellers early, but weakly. On 437 sales the analysis had never seen, buildings with distress filings, or with their last $1M+ financing 4 to 10 years old, were about 1.35 to 1.38 times as likely to sell; no signal cleared the 2.5x bar set before the test. That can order a call list; it cannot find deals on its own. What BKREA knew about each sale is in BKREA's records, and the file below is built to join them.</p>
+<h2>1. The test</h2>
+<p>The 587 Manhattan multifamily and mixed-use sales (classes C, D, S) of $3M to $30M recorded January 2025 to October 2026&#160;<sup class="ref">[2]</sup>. 150 were compared with 200 matched unsold buildings, then the other 437 with 583 fresh controls as a held-out check. Definitions and the pass bar (lift 2.5x or more, p &lt; 0.05, 10+ flagged buildings) were fixed in writing before any result&#160;<sup class="ref">[3]</sup>.</p>
+<table>
+<thead>
+<tr>
+<th>Signal, counted 180 to 545 days (6 to 18 months) before the sale</th>
+<th>First 150 sales</th>
+<th>437 held out</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Building distress: 1+ hazardous filing, or 3+ ECB, DOB-hazard, HPD-C</td>
+<td>1.58x (p 0.061)</td>
+<td>1.35x (p 0.024)</td>
+<td>Weak; fails held out</td>
+</tr>
+<tr>
+<td>Capital pressure: $1M+ financing 4-10 yrs old, or no $1M+ deed in 15 yrs</td>
+<td>0.93x</td>
+<td>0.98x</td>
+<td>Fail</td>
+</tr>
+<tr>
+<td>Sponsor spillover: distress or a $1M+ deed at the sponsor's other buildings</td>
+<td>0.48x (38 sales)</td>
+<td>not re-run</td>
+<td>Fail</td>
+</tr>
+<tr>
+<td>Building distress plus either of the two above</td>
+<td>1.01x</td>
+<td>not re-run</td>
+<td>Fail</td>
+</tr>
+<tr class="exploratory">
+<td>Exploratory: refinancing wall alone ($1M+ financing 4-10 yrs old)</td>
+<td>1.84x</td>
+<td>1.38x (p 0.0002)</td>
+<td>Fails held out</td>
+</tr>
+<tr class="exploratory">
+<td>Exploratory: no $1M+ deed in 15 yrs, alone</td>
+<td>0.76x</td>
+<td>0.88x</td>
+<td>Long holds sold less</td>
+</tr>
+</tbody>
+</table>
+<p>Lift = share of sold buildings flagged ÷ share of unsold buildings flagged; "fails held out" means under the 1.5x floor&#160;<sup class="ref">[4]</sup>. A sweep of 75 cut points and combinations found nothing better than the original rules: the best distress rule read 1.36x held out and did not beat chance across the search (family-wise p 0.24)&#160;<sup class="ref">[5]</sup>. The sponsor test linked only 38 sales because HPD keeps only current registrations, which mostly name the buyer&#160;<sup class="ref">[4]</sup>.</p>
+<h2>2. A file BKREA can load today, without me</h2>
+<p><code>crm_handoff.csv</code>: 617 rows keyed on the 10-digit BBL, with a dictionary of all 57 columns&#160;<sup class="ref">[6]</sup>.</p>
+<ul>
+<li><strong>587 sales</strong>, 130 flagged and 457 not: price, date, ACRIS document ID, buyer, seller, current HPD owner, head officer and managing agent, last $1M+ financing, flag date and a dated list of every filing counted.</li>
+<li><strong>30 unsold buildings flagged now</strong>, on filings from December 2025 to December 2026. Exploratory, since no signal passed.</li>
+<li><strong>11 blank columns for BKREA:</strong> CRM ID, first CRM record, date first aware, owner contacted and date, pitched and date, outcome (won, lost, passed, never aware, unknown), lost to, pass reason, notes. 8 sales filed under other ACRIS offices are listed separately.</li>
+<li><strong>Publicly credited to BKREA (yes/no):</strong> yes for 1 of 587, 500 Columbus Avenue ($28.0M, July 2026). It records only whether the address appears on 13 public bkrea.com pages, not whether BKREA knew of a deal&#160;<sup class="ref">[7]</sup>.</li>
+</ul>
+<h2>3. What I'd send back once those columns are filled</h2>
+<p>The same statistics on BKREA's own outcomes, with the rule set on the 150 sales and confirmed on the 437&#160;<sup class="ref">[6]</sup>:</p>
+<ol>
+<li>Each sale BKREA did not handle, split into never saw it, pitched and lost (to whom), or passed, flagged against unflagged.</li>
+<li>Head start: date first aware minus the date the flag fired.</li>
+<li>Whether flags add buildings not already in the CRM, and the win rate when BKREA pitched.</li>
+</ol>
+<p>How many flagged sales BKREA never saw then becomes a count from its own records, not an estimate.</p>
+<h2>4. Retail anchor screen (Starbucks and CVS landlords)</h2>
+<ul>
+<li>Of the 7 Manhattan Starbucks on the September 2026 closure list, 3 passed the screen's filters (private owner, not a condo, under 250,000 sq ft): 125 Chambers St (hotel), 125 St. Marks Pl (lot 131 Avenue A; 30-unit walk-up) and 50 Lexington Ave (185-unit co-op)&#160;<sup class="ref">[8]</sup>. Closed stores were not significantly nearer another Starbucks than open ones (p = 0.358)&#160;<sup class="ref">[8]</sup>.</li>
+<li>On the 13 ranked lots, ACRIS holds 36 lease records on 9 lots, and none names Starbucks or CVS, so lease terms have to come from owners&#160;<sup class="ref">[9]</sup>.</li>
+<li>A name match only: CKMR Corporation, the ACRIS seller at 500 Columbus Ave, deeded the CVS lot at 2835 Broadway (#7 on the screen) to its current owner, recorded June 6, 2018. Same name; not confirmed as the same company&#160;<sup class="ref">[9]</sup>.</li>
+</ul>
+<hr>
+
+<p class="sources"><strong>Sources.</strong> <a href="https://github.com/jakleh/re-sourcing/tree/claude/project-thread-8c9bjg">github.com/jakleh/re-sourcing</a>, branch claude/project-thread-8c9bjg. <b>[1]</b> <code>calibration/one-pager/verify_one_pager.py</code>. <b>[2]</b> NYC Open Data: ACRIS Master, Legals, Parties (through November 30, 2026); PLUTO 26v3; <code>calibration/crm_handoff.csv</code>. <b>[3]</b> <code>calibration/PREREGISTRATION.md</code>, commit 0655eea. <b>[4]</b> <code>calibration/calibration.duckdb</code>: <code>calibration_stats</code>, <code>replication_stats</code> (DOB ECB, DOB and HPD violations; HPD registrations; ACRIS). <b>[5]</b> <code>sweep_grid</code>, <code>sweep_winners</code> (10,000 label shuffles). <b>[6]</b> <code>crm_handoff.csv</code>, <code>CRM_HANDOFF.md</code>. <b>[7]</b> bkrea.com pages fetched December 14, 2026; match on bkrea.com/press. <b>[8]</b> <code>radar.duckdb</code>: <code>tier_a_out</code>, <code>sanity_check</code> (20,000-draw permutation test); closure list: <a href="https://thesunpapers.com/2026/09/27/starbucks-to-permanently-close-25-stores-across-new-jersey-pennsylvania-and-new/">The Sun Papers, September 27, 2026</a>. <b>[9]</b> ACRIS re-pull for the 13 lots, December 14, 2026 (<code>calibration/one-pager/data/raw</code>).</p></body>
+</html>
